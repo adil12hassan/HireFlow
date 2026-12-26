@@ -1,0 +1,36 @@
+# Secrets and environment
+.env
+.env.*
+!.env.example
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
+
+# Java / Gradle
+.gradle/
+build/
+out/
+
+# Node / Next.js
+node_modules/
+.next/
+dist/
+
+# Android
+local.properties
+*.apk
+*.aab
+captures/
+
+# iOS / Xcode
+DerivedData/
+*.xcuserstate
+xcuserdata/
+*.ipa
+
+# OS and editors
+.DS_Store
+.idea/
+.vscode/
+*.log
