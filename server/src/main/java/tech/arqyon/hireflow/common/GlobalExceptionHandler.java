@@ -36,6 +36,12 @@ public class GlobalExceptionHandler {
             .body(ApiError.validation(fields, requestId(request)));
     }
 
+    @ExceptionHandler(ApiException.class)
+    ResponseEntity<ApiError> api(ApiException ex, HttpServletRequest request) {
+        return ResponseEntity.status(ex.status())
+            .body(ApiError.of(ex.code(), ex.getMessage(), requestId(request)));
+    }
+
     @ExceptionHandler(AccessDeniedException.class)
     ResponseEntity<ApiError> forbidden(HttpServletRequest request) {
         return ResponseEntity.status(HttpStatus.FORBIDDEN)
