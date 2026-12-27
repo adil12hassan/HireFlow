@@ -14,6 +14,7 @@ import tech.arqyon.hireflow.network.NetworkDtos.ConnectionResponse;
 import tech.arqyon.hireflow.network.NetworkDtos.CreateConnectionRequest;
 import tech.arqyon.hireflow.network.NetworkDtos.PageResponse;
 import tech.arqyon.hireflow.network.NetworkDtos.RelationshipResponse;
+import tech.arqyon.hireflow.notifications.NotificationService;
 
 /**
  * Connections: one row per pair. A block in either direction hides the
@@ -29,13 +30,16 @@ public class ConnectionService {
     private final ConnectionRepository connections;
     private final BlockRepository blocks;
     private final ProfileRepository profiles;
+    private final NotificationService notifications;
 
     public ConnectionService(ConnectionRepository connections,
                              BlockRepository blocks,
-                             ProfileRepository profiles) {
+                             ProfileRepository profiles,
+                             NotificationService notifications) {
         this.connections = connections;
         this.blocks = blocks;
         this.profiles = profiles;
+        this.notifications = notifications;
     }
 
     @Transactional
@@ -101,6 +105,8 @@ public class ConnectionService {
         } else {
             saved = connections.save(new Connection(userId, targetId, note));
         }
+        notifications.notify(targetId, "connection_request", userId,
+            "connection", saved.getId());
         return ConnectionResponse.from(saved, target);
     }
 
@@ -205,6 +211,11 @@ public class ConnectionService {
         connection.setStatus(newStatus);
         connection.setRespondedAt(Instant.now());
         Connection saved = connections.save(connection);
+        if ("accepted".equals(newStatus)) {
+            notifications.notify(saved.getRequesterId(),
+                "connection_accepted", userId, "connection",
+                saved.getId());
+        }
         UUID otherId = saved.getRequesterId().equals(userId)
             ? saved.getAddresseeId() : saved.getRequesterId();
         Profile other = profiles.findById(otherId).orElse(null);

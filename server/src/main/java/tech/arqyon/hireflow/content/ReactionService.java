@@ -16,6 +16,7 @@ import tech.arqyon.hireflow.identity.Profile;
 import tech.arqyon.hireflow.identity.ProfileRepository;
 import tech.arqyon.hireflow.network.BlockRepository;
 import tech.arqyon.hireflow.network.ConnectionRepository;
+import tech.arqyon.hireflow.notifications.NotificationService;
 
 /**
  * Reactions: one per person per post. First reaction increments the
@@ -30,25 +31,28 @@ public class ReactionService {
     private final ProfileRepository profiles;
     private final BlockRepository blocks;
     private final ConnectionRepository connections;
+    private final NotificationService notifications;
 
     public ReactionService(PostRepository posts,
                            ReactionRepository reactions,
                            ProfileRepository profiles,
                            BlockRepository blocks,
-                           ConnectionRepository connections) {
+                           ConnectionRepository connections,
+                           NotificationService notifications) {
         this.posts = posts;
         this.reactions = reactions;
         this.profiles = profiles;
         this.blocks = blocks;
         this.connections = connections;
+        this.notifications = notifications;
     }
 
     @Transactional
     public ReactionResponse react(UUID userId, UUID postId,
                                   ReactionRequest request) {
         ContentSupport.requireProfile(profiles, userId);
-        ContentSupport.requireVisible(userId, postId, posts, blocks,
-            connections);
+        Post post = ContentSupport.requireVisible(userId, postId, posts,
+            blocks, connections);
         Optional<Reaction> existing =
             reactions.findByIdPostIdAndIdProfileId(postId, userId);
         Reaction reaction;
@@ -60,6 +64,8 @@ public class ReactionService {
             reaction = reactions.save(
                 new Reaction(postId, userId, request.kind()));
             posts.incrementReactionCount(postId);
+            notifications.notify(post.getAuthorId(), "reaction",
+                userId, "post", postId);
         }
         Profile me = profiles.findById(userId).orElse(null);
         return new ReactionResponse(ProfileSummary.from(me),

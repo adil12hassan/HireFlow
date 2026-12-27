@@ -45,6 +45,10 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET,
                     "/api/v1/public/**")
                     .permitAll()
+                // WebSocket handshake only; authentication is enforced
+                // in WebSocketAuthInterceptor from cookie or Bearer.
+                .requestMatchers("/ws/**")
+                    .permitAll()
                 .requestMatchers(HttpMethod.POST,
                     "/api/v1/auth/signup",
                     "/api/v1/auth/confirm",

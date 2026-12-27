@@ -18,6 +18,7 @@ import tech.arqyon.hireflow.jobs.ApplicationDtos.ApplicationResponse;
 import tech.arqyon.hireflow.jobs.ApplicationDtos.ApplyRequest;
 import tech.arqyon.hireflow.jobs.ApplicationDtos.EventResponse;
 import tech.arqyon.hireflow.jobs.ApplicationDtos.StatusRequest;
+import tech.arqyon.hireflow.notifications.NotificationService;
 
 /**
  * Applications with true status: every change appends an event, and
@@ -43,6 +44,7 @@ public class ApplicationService {
     private final ResumeRepository resumes;
     private final ProfileRepository profiles;
     private final JobService jobService;
+    private final NotificationService notifications;
 
     public ApplicationService(ApplicationRepository applications,
                               ApplicationAnswerRepository answers,
@@ -50,7 +52,8 @@ public class ApplicationService {
                               JobQuestionRepository questions,
                               ResumeRepository resumes,
                               ProfileRepository profiles,
-                              JobService jobService) {
+                              JobService jobService,
+                              NotificationService notifications) {
         this.applications = applications;
         this.answers = answers;
         this.events = events;
@@ -58,6 +61,7 @@ public class ApplicationService {
         this.resumes = resumes;
         this.profiles = profiles;
         this.jobService = jobService;
+        this.notifications = notifications;
     }
 
     @Transactional
@@ -104,6 +108,9 @@ public class ApplicationService {
         }
         events.save(new ApplicationEvent(application.getId(), null,
             "submitted", userId, null));
+        notifications.notify(job.getPostedBy(),
+            "application_received", userId, "application",
+            application.getId());
         return response(application);
     }
 
@@ -174,6 +181,9 @@ public class ApplicationService {
         applications.save(application);
         events.save(new ApplicationEvent(application.getId(), from,
             request.status(), userId, blankToNull(request.notePrivate())));
+        notifications.notify(application.getApplicantId(),
+            "application_update", userId, "application",
+            application.getId());
         return response(application);
     }
 

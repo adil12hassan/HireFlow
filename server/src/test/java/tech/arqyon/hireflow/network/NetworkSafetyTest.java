@@ -66,7 +66,9 @@ class NetworkSafetyTest {
     void followRequiresExactlyOneTarget() {
         FollowService service = new FollowService(
             mock(JdbcTemplate.class), mock(BlockRepository.class),
-            mock(ProfileRepository.class), mock(CompanyRepository.class));
+            mock(ProfileRepository.class), mock(CompanyRepository.class),
+            mock(tech.arqyon.hireflow.notifications
+                .NotificationService.class));
 
         assertThatThrownBy(() -> service.follow(me,
                 new FollowRequest(null, null)))

@@ -18,6 +18,7 @@ import tech.arqyon.hireflow.identity.Profile;
 import tech.arqyon.hireflow.identity.ProfileRepository;
 import tech.arqyon.hireflow.network.BlockRepository;
 import tech.arqyon.hireflow.network.ConnectionRepository;
+import tech.arqyon.hireflow.notifications.NotificationService;
 
 /**
  * Comments with one reply level. When comments are disabled the post
@@ -32,16 +33,19 @@ public class CommentService {
     private final ProfileRepository profiles;
     private final BlockRepository blocks;
     private final ConnectionRepository connections;
+    private final NotificationService notifications;
 
     public CommentService(CommentRepository comments, PostRepository posts,
                           ProfileRepository profiles,
                           BlockRepository blocks,
-                          ConnectionRepository connections) {
+                          ConnectionRepository connections,
+                          NotificationService notifications) {
         this.comments = comments;
         this.posts = posts;
         this.profiles = profiles;
         this.blocks = blocks;
         this.connections = connections;
+        this.notifications = notifications;
     }
 
     @Transactional
@@ -56,8 +60,9 @@ public class CommentService {
                 "comments_disabled",
                 "Comments are turned off for this post.");
         }
+        Comment parent = null;
         if (request.parentId() != null) {
-            Comment parent = comments.findById(request.parentId())
+            parent = comments.findById(request.parentId())
                 .filter(c -> c.getDeletedAt() == null)
                 .orElseThrow(() -> invalidParent());
             if (!parent.getPostId().equals(postId)
@@ -68,6 +73,12 @@ public class CommentService {
         Comment comment = comments.save(new Comment(postId, userId,
             request.parentId(), request.body().trim()));
         posts.incrementCommentCount(postId);
+        notifications.notify(post.getAuthorId(), "comment", userId,
+            "post", postId);
+        if (parent != null) {
+            notifications.notify(parent.getAuthorId(), "comment",
+                userId, "comment", parent.getId());
+        }
         Profile me = profiles.findById(userId).orElse(null);
         return CommentResponse.from(comment, me);
     }

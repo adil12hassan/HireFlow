@@ -37,7 +37,9 @@ class ApplicationServiceTest {
     private final JobService jobService = mock(JobService.class);
     private final ApplicationService service = new ApplicationService(
         applications, answers, events, questions, resumes, profiles,
-        jobService);
+        jobService,
+        org.mockito.Mockito.mock(
+            tech.arqyon.hireflow.notifications.NotificationService.class));
 
     private final UUID posterId = UUID.randomUUID();
     private final UUID applicantId = UUID.randomUUID();

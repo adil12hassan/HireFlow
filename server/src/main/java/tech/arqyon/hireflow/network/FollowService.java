@@ -19,6 +19,7 @@ import tech.arqyon.hireflow.network.NetworkDtos.FollowResponse;
 import tech.arqyon.hireflow.network.NetworkDtos.FollowerCountResponse;
 import tech.arqyon.hireflow.network.NetworkDtos.MyFollowsResponse;
 import tech.arqyon.hireflow.network.NetworkDtos.ProfileSummary;
+import tech.arqyon.hireflow.notifications.NotificationService;
 
 /**
  * Follows for profiles and companies. The follows table has no primary
@@ -41,14 +42,17 @@ public class FollowService {
     private final BlockRepository blocks;
     private final ProfileRepository profiles;
     private final CompanyRepository companies;
+    private final NotificationService notifications;
 
     public FollowService(JdbcTemplate jdbc, BlockRepository blocks,
                          ProfileRepository profiles,
-                         CompanyRepository companies) {
+                         CompanyRepository companies,
+                         NotificationService notifications) {
         this.jdbc = jdbc;
         this.blocks = blocks;
         this.profiles = profiles;
         this.companies = companies;
+        this.notifications = notifications;
     }
 
     @Transactional
@@ -90,6 +94,10 @@ public class FollowService {
             values (?, ?, ?, ?)
             """, userId, request.targetProfileId(),
             request.targetCompanyId(), Timestamp.from(now));
+        if (hasProfile) {
+            notifications.notify(request.targetProfileId(), "follow",
+                userId, "profile", userId);
+        }
         return new FollowResult(
             response(targetProfile, targetCompany, now), true);
     }

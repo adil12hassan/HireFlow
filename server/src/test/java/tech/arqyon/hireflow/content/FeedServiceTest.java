@@ -57,10 +57,13 @@ class FeedServiceTest {
     private final PostService postService = new PostService(posts, media,
         reactions, profiles, companies, members, blocks, connections,
         jdbc);
+    private final tech.arqyon.hireflow.notifications.NotificationService
+        notifications = mock(
+            tech.arqyon.hireflow.notifications.NotificationService.class);
     private final ReactionService reactionService = new ReactionService(
-        posts, reactions, profiles, blocks, connections);
+        posts, reactions, profiles, blocks, connections, notifications);
     private final CommentService commentService = new CommentService(
-        comments, posts, profiles, blocks, connections);
+        comments, posts, profiles, blocks, connections, notifications);
     private final SaveService saveService = new SaveService(jdbc, posts,
         jobs, profiles, blocks, connections);
 

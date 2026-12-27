@@ -28,7 +28,10 @@ class ConnectionServiceTest {
     private final ProfileRepository profiles =
         mock(ProfileRepository.class);
     private final ConnectionService service =
-        new ConnectionService(connections, blocks, profiles);
+        new ConnectionService(connections, blocks, profiles,
+            org.mockito.Mockito.mock(
+                tech.arqyon.hireflow.notifications
+                    .NotificationService.class));
 
     private final UUID me = UUID.randomUUID();
     private final UUID them = UUID.randomUUID();
