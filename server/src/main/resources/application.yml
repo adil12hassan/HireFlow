@@ -20,7 +20,10 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
-    baseline-on-migrate: false
+    # V1-V6 were applied by hand in Supabase before the server existed,
+    # so the first run baselines at version 6 instead of re-running them.
+    baseline-on-migrate: true
+    baseline-version: 6
     validate-on-migrate: true
   data:
     redis:
