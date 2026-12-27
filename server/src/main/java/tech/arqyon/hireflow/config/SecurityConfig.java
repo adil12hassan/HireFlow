@@ -3,6 +3,7 @@ package tech.arqyon.hireflow.config;
 import java.util.Arrays;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
+import tech.arqyon.hireflow.identity.ProfileRepository;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -26,9 +27,22 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 public class SecurityConfig {
 
     private final CookieSessionFilter cookieSessionFilter;
+    private final RateLimitFilter rateLimitFilter;
+    private final AccountStatusFilter accountStatusFilter;
 
-    public SecurityConfig(CookieSessionFilter cookieSessionFilter) {
+    public SecurityConfig(
+            CookieSessionFilter cookieSessionFilter,
+            RateLimiter rateLimiter,
+            ProfileRepository profiles,
+            @Value("${hireflow.rate-limit.enabled:true}")
+            boolean rateLimitEnabled) {
         this.cookieSessionFilter = cookieSessionFilter;
+        // Built here, not as servlet filter beans, so each runs
+        // exactly once inside the security chain.
+        this.rateLimitFilter =
+            new RateLimitFilter(rateLimiter, rateLimitEnabled);
+        this.accountStatusFilter =
+            new AccountStatusFilter(profiles);
     }
 
     @Bean
@@ -43,7 +57,7 @@ public class SecurityConfig {
                     "/actuator/health", "/actuator/health/**", "/actuator/info")
                     .permitAll()
                 .requestMatchers(HttpMethod.GET,
-                    "/api/v1/public/**")
+                    "/api/v1/public/**", "/api/v1/openapi.yaml")
                     .permitAll()
                 // WebSocket handshake only; authentication is enforced
                 // in WebSocketAuthInterceptor from cookie or Bearer.
@@ -62,6 +76,10 @@ public class SecurityConfig {
                 .anyRequest().authenticated())
             .oauth2ResourceServer(oauth2 -> oauth2.jwt(Customizer.withDefaults()))
             .addFilterBefore(cookieSessionFilter,
+                BearerTokenAuthenticationFilter.class)
+            .addFilterAfter(rateLimitFilter,
+                BearerTokenAuthenticationFilter.class)
+            .addFilterAfter(accountStatusFilter,
                 BearerTokenAuthenticationFilter.class)
             .headers(headers -> headers
                 .contentTypeOptions(Customizer.withDefaults())

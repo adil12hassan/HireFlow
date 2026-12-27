@@ -62,6 +62,12 @@ public class Profile {
     @Column(name = "deleted_at")
     private Instant deletedAt;
 
+    @Column(name = "is_staff", nullable = false)
+    private boolean staff = false;
+
+    @Column(name = "account_status", nullable = false)
+    private String accountStatus = "active";
+
     protected Profile() {
     }
 
@@ -100,6 +106,8 @@ public class Profile {
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
     public Instant getDeletedAt() { return deletedAt; }
+    public boolean isStaff() { return staff; }
+    public String getAccountStatus() { return accountStatus; }
 
     public void setFullName(String fullName) { this.fullName = fullName; }
     public void setHeadline(String headline) { this.headline = headline; }
@@ -116,5 +124,9 @@ public class Profile {
     }
     public void setOnboardingStep(short onboardingStep) {
         this.onboardingStep = onboardingStep;
+    }
+    public void setStaff(boolean staff) { this.staff = staff; }
+    public void setAccountStatus(String accountStatus) {
+        this.accountStatus = accountStatus;
     }
 }

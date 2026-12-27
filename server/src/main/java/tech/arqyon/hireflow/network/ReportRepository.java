@@ -12,6 +12,9 @@ public interface ReportRepository extends JpaRepository<Report, UUID> {
         UUID reporterId, String targetType, UUID targetId,
         Collection<String> statuses);
 
+    Page<Report> findByStatusOrderByCreatedAtDesc(
+        String status, Pageable pageable);
+
     Page<Report> findByReporterIdOrderByCreatedAtDesc(
         UUID reporterId, Pageable pageable);
 }

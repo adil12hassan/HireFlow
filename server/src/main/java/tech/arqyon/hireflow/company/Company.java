@@ -104,4 +104,7 @@ public class Company {
     public void setHeadquarters(String headquarters) {
         this.headquarters = headquarters;
     }
+    public void setDeletedAt(Instant deletedAt) {
+        this.deletedAt = deletedAt;
+    }
 }

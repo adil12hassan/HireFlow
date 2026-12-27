@@ -73,4 +73,14 @@ public class Outbox {
     public int getAttempts() { return attempts; }
     public String getLastError() { return lastError; }
     public Instant getCreatedAt() { return createdAt; }
+    public void setAvailableAt(Instant availableAt) {
+        this.availableAt = availableAt;
+    }
+    public void setProcessedAt(Instant processedAt) {
+        this.processedAt = processedAt;
+    }
+    public void setAttempts(int attempts) { this.attempts = attempts; }
+    public void setLastError(String lastError) {
+        this.lastError = lastError;
+    }
 }
