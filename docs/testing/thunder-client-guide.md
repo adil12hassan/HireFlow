@@ -20,6 +20,7 @@ Create `server/.env` from `server/.env.example`. Never commit `.env`.
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:3000` for local web testing. |
 | `COOKIE_SECURE` | `false` for local http testing. `true` in production. |
 | `PORT` | `8080` |
+| `APP_BASE_URL` | `http://localhost:3000` for local testing. Public website origin; email confirmation and password-reset links point to `APP_BASE_URL/auth/confirm` and `APP_BASE_URL/auth/reset`, so both URLs must also be in the Supabase Auth redirect allowlist. |
 
 Example shape only, with fake values:
 
@@ -35,6 +36,7 @@ SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
 CORS_ALLOWED_ORIGINS=http://localhost:3000
 COOKIE_SECURE=false
 PORT=8080
+APP_BASE_URL=http://localhost:3000
 ```
 
 Load them in PowerShell before running:

@@ -71,6 +71,10 @@ logging:
     console: "%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %-5level [%thread] %logger{36} - %msg%n"
 
 hireflow:
+  app:
+    # Public website origin. Email confirmation and password-reset
+    # links point back to APP_BASE_URL/auth/confirm and /auth/reset.
+    base-url: ${APP_BASE_URL:http://localhost:3000}
   cookies:
     # true in production (HTTPS). Set false only for local http testing.
     secure: ${COOKIE_SECURE:true}

@@ -46,6 +46,11 @@ public class SecurityConfig {
                     "/api/v1/public/**")
                     .permitAll()
                 .requestMatchers(HttpMethod.POST,
+                    "/api/v1/auth/signup",
+                    "/api/v1/auth/confirm",
+                    "/api/v1/auth/forgot",
+                    "/api/v1/auth/reset",
+                    "/api/v1/auth/resend",
                     "/api/v1/auth/login",
                     "/api/v1/auth/refresh",
                     "/api/v1/auth/logout")
