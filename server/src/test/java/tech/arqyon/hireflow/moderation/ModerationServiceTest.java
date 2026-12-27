@@ -76,8 +76,8 @@ class ModerationServiceTest {
         UUID reportId = UUID.randomUUID();
         Report report = new Report(UUID.randomUUID(), "post", postId,
             "spam", null);
-        Post post = new Post();
-        post.setBody("spam post");
+        Post post = new Post(authorId, null, "spam post",
+            "public", true);
         when(profiles.findById(staffId))
             .thenReturn(Optional.of(staff()));
         when(reports.findById(reportId)).thenReturn(Optional.of(report));
