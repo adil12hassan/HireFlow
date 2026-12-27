@@ -5,7 +5,7 @@ One account can find work and hire. Original product, design, and code.
 
 ## Stack
 
-- **server/** Java 21 + Spring Boot 3 modular monolith, REST API,
+- **server/** Java 21 LTS + Spring Boot 4.2 modular monolith, REST API,
   Supabase PostgreSQL/Auth/Storage, Redis, WebSocket
 - **web/** Next.js + React + TypeScript + Tailwind CSS v4
 - **android/** Kotlin + XML layouts

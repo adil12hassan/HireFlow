@@ -7,7 +7,7 @@ Ask before changing this stack.
 
 ## Backend (one system, modular monolith)
 
-- Java 21 + Spring Boot 3, Spring Modulith module boundaries: identity,
+- Java 21 LTS + Spring Boot 4.2, Spring Modulith module boundaries: identity,
   profile, network, content, messaging, jobs, company, notifications,
   search, moderation
 - REST API, versioned /v1, OpenAPI documented, cursor pagination
