@@ -1,0 +1,207 @@
+openapi: 3.1.0
+info:
+  title: HireFlow API
+  version: 0.1.0
+  description: |
+    HireFlow by ARQYON Tech. One account can find work and hire.
+    Website sessions use HttpOnly cookies; tokens never appear in
+    JSON. Mobile clients use Bearer access tokens from secure
+    storage. Errors always use the ApiError schema.
+servers:
+  - url: http://localhost:8080
+    description: Local server
+tags:
+  - name: Auth
+  - name: Profile
+  - name: Companies
+  - name: Jobs
+  - name: Applications
+  - name: Network
+  - name: Feed
+  - name: Messaging
+  - name: Notifications
+  - name: Search
+  - name: Moderation
+paths:
+  /api/v1/auth/signup:
+    post: {tags: [Auth], summary: Sign up, email verification sent, responses: {'201': {$ref: '#/components/responses/Status'}, '400': {$ref: '#/components/responses/Error'}, '429': {$ref: '#/components/responses/Error'}}}
+  /api/v1/auth/confirm:
+    post: {tags: [Auth], summary: Confirm email token, sets session cookies, responses: {'200': {$ref: '#/components/responses/Status'}, '400': {$ref: '#/components/responses/Error'}}}
+  /api/v1/auth/login:
+    post: {tags: [Auth], summary: Login, sets HttpOnly cookies, responses: {'200': {$ref: '#/components/responses/Status'}, '401': {$ref: '#/components/responses/Error'}, '429': {$ref: '#/components/responses/Error'}}}
+  /api/v1/auth/refresh:
+    post: {tags: [Auth], summary: Refresh session from refresh cookie, responses: {'200': {$ref: '#/components/responses/Status'}, '401': {$ref: '#/components/responses/Error'}}}
+  /api/v1/auth/logout:
+    post: {tags: [Auth], summary: Logout and clear cookies, responses: {'200': {$ref: '#/components/responses/Status'}}}
+  /api/v1/auth/forgot:
+    post: {tags: [Auth], summary: Request password reset email, generic response, responses: {'200': {$ref: '#/components/responses/Status'}}}
+  /api/v1/auth/reset:
+    post: {tags: [Auth], summary: Reset password with recovery token, responses: {'200': {$ref: '#/components/responses/Status'}, '400': {$ref: '#/components/responses/Error'}}}
+  /api/v1/auth/resend:
+    post: {tags: [Auth], summary: Resend verification email, generic response, responses: {'200': {$ref: '#/components/responses/Status'}}}
+  /api/v1/me:
+    get: {tags: [Profile], summary: My profile, security: [{cookieAuth: []}, {bearerAuth: []}], responses: {'200': {$ref: '#/components/responses/Ok'}, '401': {$ref: '#/components/responses/Error'}}}
+  /api/v1/me/profile:
+    post: {tags: [Profile], summary: Create my profile, security: [{cookieAuth: []}], responses: {'201': {$ref: '#/components/responses/Ok'}}}
+    patch: {tags: [Profile], summary: Update my profile, security: [{cookieAuth: []}], responses: {'200': {$ref: '#/components/responses/Ok'}}}
+  /api/v1/public/profiles/{slug}:
+    get: {tags: [Profile], summary: Public profile by slug, parameters: [{$ref: '#/components/parameters/Slug'}], responses: {'200': {$ref: '#/components/responses/Ok'}, '404': {$ref: '#/components/responses/Error'}}}
+  /api/v1/me/experiences:
+    get: {tags: [Profile], summary: My experiences, security: [{cookieAuth: []}], responses: {'200': {$ref: '#/components/responses/Ok'}}}
+    post: {tags: [Profile], summary: Add experience, security: [{cookieAuth: []}], responses: {'201': {$ref: '#/components/responses/Ok'}}}
+  /api/v1/me/educations:
+    get: {tags: [Profile], summary: My educations, security: [{cookieAuth: []}], responses: {'200': {$ref: '#/components/responses/Ok'}}}
+    post: {tags: [Profile], summary: Add education, security: [{cookieAuth: []}], responses: {'201': {$ref: '#/components/responses/Ok'}}}
+  /api/v1/me/skills:
+    get: {tags: [Profile], summary: My skills, security: [{cookieAuth: []}], responses: {'200': {$ref: '#/components/responses/Ok'}}}
+    put: {tags: [Profile], summary: Replace my skills list, security: [{cookieAuth: []}], responses: {'200': {$ref: '#/components/responses/Ok'}}}
+  /api/v1/companies:
+    post: {tags: [Companies], summary: Create company, creator becomes owner, security: [{cookieAuth: []}], responses: {'201': {$ref: '#/components/responses/Ok'}}}
+  /api/v1/public/companies/{slug}:
+    get: {tags: [Companies], summary: Public company by slug, parameters: [{$ref: '#/components/parameters/Slug'}], responses: {'200': {$ref: '#/components/responses/Ok'}, '404': {$ref: '#/components/responses/Error'}}}
+  /api/v1/me/companies:
+    get: {tags: [Companies], summary: Companies I belong to with my role, security: [{cookieAuth: []}], responses: {'200': {$ref: '#/components/responses/Ok'}}}
+  /api/v1/companies/{id}/members:
+    post: {tags: [Companies], summary: Add member, owner only, security: [{cookieAuth: []}], parameters: [{$ref: '#/components/parameters/Id'}], responses: {'200': {$ref: '#/components/responses/Ok'}, '403': {$ref: '#/components/responses/Error'}}}
+  /api/v1/jobs:
+    post: {tags: [Jobs], summary: Create draft job, security: [{cookieAuth: []}], responses: {'201': {$ref: '#/components/responses/Ok'}}}
+  /api/v1/public/jobs:
+    get: {tags: [Jobs], summary: Search open unexpired jobs, responses: {'200': {$ref: '#/components/responses/Ok'}}}
+  /api/v1/public/jobs/{id}:
+    get: {tags: [Jobs], summary: Public open job, parameters: [{$ref: '#/components/parameters/Id'}], responses: {'200': {$ref: '#/components/responses/Ok'}, '404': {$ref: '#/components/responses/Error'}}}
+  /api/v1/me/jobs:
+    get: {tags: [Jobs], summary: Jobs I posted, any status, security: [{cookieAuth: []}], responses: {'200': {$ref: '#/components/responses/Ok'}}}
+  /api/v1/jobs/{id}/publish:
+    post: {tags: [Jobs], summary: Publish job, 30 day expiry, last reviewed stamped, security: [{cookieAuth: []}], parameters: [{$ref: '#/components/parameters/Id'}], responses: {'200': {$ref: '#/components/responses/Ok'}, '409': {$ref: '#/components/responses/Error'}}}
+  /api/v1/jobs/{id}/review:
+    post: {tags: [Jobs], summary: Review job, extends expiry, security: [{cookieAuth: []}], parameters: [{$ref: '#/components/parameters/Id'}], responses: {'200': {$ref: '#/components/responses/Ok'}}}
+  /api/v1/jobs/{id}/questions:
+    put: {tags: [Jobs], summary: Replace screening questions, security: [{cookieAuth: []}], parameters: [{$ref: '#/components/parameters/Id'}], responses: {'200': {$ref: '#/components/responses/Ok'}}}
+  /api/v1/jobs/{id}/applications:
+    post: {tags: [Applications], summary: Apply to a job, security: [{cookieAuth: []}], parameters: [{$ref: '#/components/parameters/Id'}], responses: {'201': {$ref: '#/components/responses/Ok'}, '409': {$ref: '#/components/responses/Error'}}}
+    get: {tags: [Applications], summary: Employer pipeline for a job, security: [{cookieAuth: []}], parameters: [{$ref: '#/components/parameters/Id'}], responses: {'200': {$ref: '#/components/responses/Ok'}}}
+  /api/v1/me/applications:
+    get: {tags: [Applications], summary: My applications with true status timeline, security: [{cookieAuth: []}], responses: {'200': {$ref: '#/components/responses/Ok'}}}
+  /api/v1/applications/{id}/status:
+    patch: {tags: [Applications], summary: Move application through pipeline, security: [{cookieAuth: []}], parameters: [{$ref: '#/components/parameters/Id'}], responses: {'200': {$ref: '#/components/responses/Ok'}, '409': {$ref: '#/components/responses/Error'}}}
+  /api/v1/connections:
+    post: {tags: [Network], summary: Send connection request, security: [{cookieAuth: []}], responses: {'201': {$ref: '#/components/responses/Ok'}, '409': {$ref: '#/components/responses/Error'}, '429': {$ref: '#/components/responses/Error'}}}
+  /api/v1/me/connections:
+    get: {tags: [Network], summary: My accepted connections, security: [{cookieAuth: []}], responses: {'200': {$ref: '#/components/responses/Ok'}}}
+  /api/v1/me/connections/requests:
+    get: {tags: [Network], summary: Incoming connection requests, security: [{cookieAuth: []}], responses: {'200': {$ref: '#/components/responses/Ok'}}}
+  /api/v1/follows:
+    post: {tags: [Network], summary: Follow a profile or company, security: [{cookieAuth: []}], responses: {'200': {$ref: '#/components/responses/Ok'}, '201': {$ref: '#/components/responses/Ok'}}}
+  /api/v1/blocks/{profileId}:
+    post: {tags: [Network], summary: Block a profile, security: [{cookieAuth: []}], parameters: [{name: profileId, in: path, required: true, schema: {type: string, format: uuid}}], responses: {'200': {$ref: '#/components/responses/Ok'}, '201': {$ref: '#/components/responses/Ok'}}}
+    delete: {tags: [Network], summary: Unblock a profile, security: [{cookieAuth: []}], parameters: [{name: profileId, in: path, required: true, schema: {type: string, format: uuid}}], responses: {'204': {description: Done}}}
+  /api/v1/reports:
+    post: {tags: [Network], summary: Report content or a profile, security: [{cookieAuth: []}], responses: {'201': {$ref: '#/components/responses/Ok'}, '409': {$ref: '#/components/responses/Error'}}}
+  /api/v1/posts:
+    post: {tags: [Feed], summary: Create post, public or connections audience, security: [{cookieAuth: []}], responses: {'201': {$ref: '#/components/responses/Ok'}, '403': {$ref: '#/components/responses/Error'}}}
+  /api/v1/feed:
+    get: {tags: [Feed], summary: Chronological feed, security: [{cookieAuth: []}], responses: {'200': {$ref: '#/components/responses/Ok'}}}
+  /api/v1/posts/{id}/reaction:
+    put: {tags: [Feed], summary: React to a post, security: [{cookieAuth: []}], parameters: [{$ref: '#/components/parameters/Id'}], responses: {'200': {$ref: '#/components/responses/Ok'}}}
+    delete: {tags: [Feed], summary: Remove my reaction, security: [{cookieAuth: []}], parameters: [{$ref: '#/components/parameters/Id'}], responses: {'204': {description: Done}}}
+  /api/v1/posts/{id}/comments:
+    get: {tags: [Feed], summary: Post comments, security: [{cookieAuth: []}], parameters: [{$ref: '#/components/parameters/Id'}], responses: {'200': {$ref: '#/components/responses/Ok'}}}
+    post: {tags: [Feed], summary: Comment or reply once, security: [{cookieAuth: []}], parameters: [{$ref: '#/components/parameters/Id'}], responses: {'201': {$ref: '#/components/responses/Ok'}}}
+  /api/v1/saves:
+    post: {tags: [Feed], summary: Save a post or job, security: [{cookieAuth: []}], responses: {'200': {$ref: '#/components/responses/Ok'}, '201': {$ref: '#/components/responses/Ok'}}}
+  /api/v1/conversations/direct:
+    post: {tags: [Messaging], summary: Open direct conversation, request state if not connected, security: [{cookieAuth: []}], responses: {'200': {$ref: '#/components/responses/Ok'}, '201': {$ref: '#/components/responses/Ok'}, '403': {$ref: '#/components/responses/Error'}}}
+  /api/v1/me/conversations:
+    get: {tags: [Messaging], summary: Inbox, requests or unread conversations, security: [{cookieAuth: []}], responses: {'200': {$ref: '#/components/responses/Ok'}}}
+  /api/v1/conversations/{id}/messages:
+    get: {tags: [Messaging], summary: Conversation messages, member only, security: [{cookieAuth: []}], parameters: [{$ref: '#/components/parameters/Id'}], responses: {'200': {$ref: '#/components/responses/Ok'}, '404': {$ref: '#/components/responses/Error'}}}
+    post: {tags: [Messaging], summary: Send message, idempotent on clientId, security: [{cookieAuth: []}], parameters: [{$ref: '#/components/parameters/Id'}], responses: {'201': {$ref: '#/components/responses/Ok'}, '403': {$ref: '#/components/responses/Error'}}}
+  /api/v1/me/notifications:
+    get: {tags: [Notifications], summary: My notifications, grouped, security: [{cookieAuth: []}], responses: {'200': {$ref: '#/components/responses/Ok'}}}
+  /api/v1/me/notification-prefs:
+    get: {tags: [Notifications], summary: Notification preference matrix, security: [{cookieAuth: []}], responses: {'200': {$ref: '#/components/responses/Ok'}}}
+    put: {tags: [Notifications], summary: Update notification preferences, security: [{cookieAuth: []}], responses: {'200': {$ref: '#/components/responses/Ok'}}}
+  /api/v1/me/device-tokens:
+    post: {tags: [Notifications], summary: Register push device token, never echoed, security: [{cookieAuth: []}], responses: {'200': {$ref: '#/components/responses/Ok'}}}
+  /api/v1/me/job-alerts:
+    get: {tags: [Notifications], summary: My job alerts, security: [{cookieAuth: []}], responses: {'200': {$ref: '#/components/responses/Ok'}}}
+    post: {tags: [Notifications], summary: Create job alert, security: [{cookieAuth: []}], responses: {'201': {$ref: '#/components/responses/Ok'}}}
+  /api/v1/search:
+    get:
+      tags: [Search]
+      summary: Search people, jobs, companies and posts
+      security: [{cookieAuth: []}]
+      parameters:
+        - {name: q, in: query, required: true, schema: {type: string}}
+        - {name: type, in: query, schema: {type: string, enum: [all, people, jobs, companies, posts], default: all}}
+        - {name: page, in: query, schema: {type: integer, default: 0}}
+        - {name: size, in: query, schema: {type: integer, default: 20, maximum: 50}}
+      responses: {'200': {$ref: '#/components/responses/Ok'}, '400': {$ref: '#/components/responses/Error'}, '429': {$ref: '#/components/responses/Error'}}
+  /api/v1/search/suggestions:
+    get:
+      tags: [Search]
+      summary: Up to 8 mixed suggestions
+      security: [{cookieAuth: []}]
+      parameters:
+        - {name: q, in: query, required: true, schema: {type: string}}
+      responses: {'200': {$ref: '#/components/responses/Ok'}, '400': {$ref: '#/components/responses/Error'}}
+  /api/v1/moderation/reports:
+    get: {tags: [Moderation], summary: Staff report queue, non-staff gets 404, security: [{cookieAuth: []}], responses: {'200': {$ref: '#/components/responses/Ok'}, '404': {$ref: '#/components/responses/Error'}}}
+  /api/v1/moderation/reports/{id}/action:
+    post: {tags: [Moderation], summary: Staff action on a report, security: [{cookieAuth: []}], parameters: [{$ref: '#/components/parameters/Id'}], responses: {'200': {$ref: '#/components/responses/Ok'}, '400': {$ref: '#/components/responses/Error'}, '404': {$ref: '#/components/responses/Error'}}}
+  /api/v1/openapi.yaml:
+    get: {tags: [Search], summary: This OpenAPI document, responses: {'200': {description: YAML document, content: {text/yaml: {schema: {type: string}}}}}}
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: hf_access
+      description: HttpOnly website session cookie set by login.
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Supabase access token for mobile clients.
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    Slug:
+      name: slug
+      in: path
+      required: true
+      schema: {type: string}
+  responses:
+    Ok:
+      description: Success
+      content:
+        application/json:
+          schema: {type: object}
+    Status:
+      description: Status only, tokens stay in HttpOnly cookies
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              status: {type: string}
+    Error:
+      description: Safe API error
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ApiError'}
+  schemas:
+    ApiError:
+      type: object
+      required: [code, message, fields, requestId, timestamp]
+      properties:
+        code: {type: string, example: rate_limited}
+        message: {type: string}
+        fields:
+          type: object
+          additionalProperties: {type: string}
+        requestId: {type: string}
+        timestamp: {type: string, format: date-time}
