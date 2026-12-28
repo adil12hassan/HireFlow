@@ -10,6 +10,8 @@ import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 /**
  * A job posting. The generated search tsvector column is deliberately
@@ -51,6 +53,7 @@ public class Job {
     @Column(name = "salary_max")
     private Integer salaryMax;
 
+    @JdbcTypeCode(SqlTypes.CHAR)
     @Column(length = 3, columnDefinition = "char(3)")
     private String currency;
 
