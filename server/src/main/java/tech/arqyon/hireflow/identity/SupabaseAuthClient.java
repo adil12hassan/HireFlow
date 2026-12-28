@@ -3,6 +3,7 @@ package tech.arqyon.hireflow.identity;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
@@ -183,8 +184,18 @@ public class SupabaseAuthClient {
             request.run();
         } catch (RestClientResponseException ex) {
             logSupabaseFailure(operation, ex);
+            if (ex.getStatusCode().value() == 429) {
+                throw new ApiException(HttpStatus.TOO_MANY_REQUESTS,
+                    "rate_limited",
+                    "Please wait before requesting another email.");
+            }
+            if (ex.getStatusCode().is5xxServerError()
+                    || ex.getStatusCode().value() == 404) {
+                throw authUnavailable();
+            }
         } catch (RestClientException ex) {
             log.warn("Supabase auth {} unreachable", operation);
+            throw authUnavailable();
         }
     }
 
@@ -203,14 +214,32 @@ public class SupabaseAuthClient {
             return tokens;
         } catch (RestClientResponseException ex) {
             logSupabaseFailure("token", ex);
-            // Generic on purpose: never reveal whether the email exists.
+            if (ex.getStatusCode().value() == 429) {
+                throw new ApiException(HttpStatus.TOO_MANY_REQUESTS,
+                    "rate_limited", "Please wait before trying again.");
+            }
+            String code = providerErrorCode(ex);
+            if (ex.getStatusCode().is5xxServerError()
+                    || ex.getStatusCode().value() == 404
+                    || Set.of("invalid_api_key", "bad_jwt").contains(code)) {
+                throw authUnavailable();
+            }
+            // Credential failures stay generic for anti-enumeration.
             throw invalidCredentials();
+        } catch (RestClientException ex) {
+            log.warn("Supabase auth token request unreachable");
+            throw authUnavailable();
         }
     }
 
     /** Logs only the HTTP status and Supabase error code, nothing else. */
     private void logSupabaseFailure(
             String operation, RestClientResponseException ex) {
+        log.warn("Supabase auth {} failed: status={} code={}",
+            operation, ex.getStatusCode().value(), providerErrorCode(ex));
+    }
+
+    private String providerErrorCode(RestClientResponseException ex) {
         String code = "unknown";
         String responseBody = ex.getResponseBodyAsString();
         if (responseBody != null) {
@@ -219,8 +248,7 @@ public class SupabaseAuthClient {
                 code = matcher.group(1);
             }
         }
-        log.warn("Supabase auth {} failed: status={} code={}",
-            operation, ex.getStatusCode().value(), code);
+        return code;
     }
 
     private ApiException invalidCredentials() {

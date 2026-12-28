@@ -11,6 +11,9 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withException;
+
+import java.io.IOException;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -68,9 +71,9 @@ class SupabaseAuthClientTest {
         server.expect(requestTo(startsWith(BASE + "/recover")))
             .andExpect(queryParam("redirect_to",
                 "http://localhost:3000/auth/reset"))
-            .andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR)
+            .andRespond(withStatus(HttpStatus.BAD_REQUEST)
                 .contentType(MediaType.APPLICATION_JSON)
-                .body("{\"error_code\":\"unexpected_failure\"}"));
+                .body("{\"error_code\":\"email_not_found\"}"));
         server.expect(requestTo(startsWith(BASE + "/resend")))
             .andExpect(jsonPath("$.type").value("signup"))
             .andRespond(withStatus(HttpStatus.BAD_REQUEST)
@@ -81,6 +84,60 @@ class SupabaseAuthClientTest {
         client.signUp("adil@example.com", "long-enough-password", null);
         client.forgotPassword("adil@example.com");
         client.resendVerification("adil@example.com");
+
+        server.verify();
+    }
+
+    @Test
+    void signupGatewayTimeoutReturnsSafeUnavailableError() {
+        server.expect(requestTo(startsWith(BASE + "/signup")))
+            .andRespond(withStatus(HttpStatus.GATEWAY_TIMEOUT)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("{\"message\":\"Gateway Timeout\"}"));
+
+        assertThatThrownBy(() -> client.signUp(
+                "test@example.com", "long-enough-password", "Test User"))
+            .isInstanceOf(ApiException.class)
+            .satisfies(error -> {
+                ApiException api = (ApiException) error;
+                assertThat(api.status()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+                assertThat(api.code()).isEqualTo("auth_unavailable");
+            });
+
+        server.verify();
+    }
+
+    @Test
+    void signupNetworkFailureReturnsSafeUnavailableError() {
+        server.expect(requestTo(startsWith(BASE + "/signup")))
+            .andRespond(withException(new IOException("connection reset")));
+
+        assertThatThrownBy(() -> client.signUp(
+                "test@example.com", "long-enough-password", "Test User"))
+            .isInstanceOf(ApiException.class)
+            .satisfies(error -> {
+                ApiException api = (ApiException) error;
+                assertThat(api.status()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+                assertThat(api.code()).isEqualTo("auth_unavailable");
+            });
+
+        server.verify();
+    }
+
+    @Test
+    void resendProviderRateLimitReturnsSafeRateLimitError() {
+        server.expect(requestTo(startsWith(BASE + "/resend")))
+            .andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("{\"error_code\":\"over_email_send_rate_limit\"}"));
+
+        assertThatThrownBy(() -> client.resendVerification("test@example.com"))
+            .isInstanceOf(ApiException.class)
+            .satisfies(error -> {
+                ApiException api = (ApiException) error;
+                assertThat(api.status()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+                assertThat(api.code()).isEqualTo("rate_limited");
+            });
 
         server.verify();
     }
@@ -123,6 +180,26 @@ class SupabaseAuthClientTest {
             client.resetPassword("token-hash", "new-long-password");
 
         assertThat(tokens.accessToken()).isEqualTo("access-1");
+        server.verify();
+    }
+
+    @Test
+    void loginGatewayTimeoutReturnsSafeUnavailableError() {
+        server.expect(requestTo(startsWith(BASE + "/token")))
+            .andExpect(queryParam("grant_type", "password"))
+            .andRespond(withStatus(HttpStatus.GATEWAY_TIMEOUT)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("{\"message\":\"Gateway Timeout\"}"));
+
+        assertThatThrownBy(() -> client.login(
+                "test@example.com", "test-password"))
+            .isInstanceOf(ApiException.class)
+            .satisfies(error -> {
+                ApiException api = (ApiException) error;
+                assertThat(api.status()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+                assertThat(api.code()).isEqualTo("auth_unavailable");
+            });
+
         server.verify();
     }
 
