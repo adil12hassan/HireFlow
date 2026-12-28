@@ -1,0 +1,60 @@
+@import "tailwindcss";
+
+/* HireFlow design tokens: original macOS/iOS-feel, light first. */
+:root {
+  --hf-bg: #f5f5f7;
+  --hf-surface: rgba(255, 255, 255, 0.72);
+  --hf-surface-solid: #ffffff;
+  --hf-text: #1d1d1f;
+  --hf-muted: #6e6e73;
+  --hf-border: rgba(0, 0, 0, 0.08);
+  --hf-accent: #0a64d8;
+  --hf-accent-hover: #0956ba;
+  --hf-danger: #c81e1e;
+  --hf-success: #137333;
+  --hf-shadow: 0 12px 40px rgba(0, 0, 0, 0.08), 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --hf-bg: #161617;
+    --hf-surface: rgba(44, 44, 46, 0.72);
+    --hf-surface-solid: #2c2c2e;
+    --hf-text: #f5f5f7;
+    --hf-muted: #a1a1a6;
+    --hf-border: rgba(255, 255, 255, 0.12);
+    --hf-accent: #3d8bff;
+    --hf-accent-hover: #5a9dff;
+    --hf-danger: #ff6961;
+    --hf-success: #30d158;
+    --hf-shadow: 0 12px 40px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.3);
+  }
+}
+
+@theme inline {
+  --color-hf-bg: var(--hf-bg);
+  --color-hf-surface: var(--hf-surface);
+  --color-hf-solid: var(--hf-surface-solid);
+  --color-hf-text: var(--hf-text);
+  --color-hf-muted: var(--hf-muted);
+  --color-hf-border: var(--hf-border);
+  --color-hf-accent: var(--hf-accent);
+  --color-hf-danger: var(--hf-danger);
+  --color-hf-success: var(--hf-success);
+  --shadow-hf: var(--hf-shadow);
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI",
+    Roboto, Helvetica, Arial, sans-serif;
+}
+
+body {
+  background: var(--hf-bg);
+  color: var(--hf-text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.hf-glass {
+  background: var(--hf-surface);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+}
