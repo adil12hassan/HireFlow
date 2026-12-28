@@ -124,7 +124,16 @@ public class AuthController {
             throw new ApiException(HttpStatus.UNAUTHORIZED,
                 "session_expired", "Please sign in again.");
         }
-        SupabaseAuthClient.AuthTokens tokens = supabase.refresh(refreshToken);
+        SupabaseAuthClient.AuthTokens tokens;
+        try {
+            tokens = supabase.refresh(refreshToken);
+        } catch (ApiException ex) {
+            if (ex.status() == HttpStatus.UNAUTHORIZED) {
+                throw new ApiException(HttpStatus.UNAUTHORIZED,
+                    "session_expired", "Please sign in again.");
+            }
+            throw ex;
+        }
         cookies.write(response, tokens);
         return Map.of("status", "signed_in");
     }

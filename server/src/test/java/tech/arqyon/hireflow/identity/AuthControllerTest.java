@@ -8,11 +8,13 @@ import static org.mockito.Mockito.when;
 
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
+import jakarta.servlet.http.Cookie;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.mock.web.MockHttpServletRequest;
 import tech.arqyon.hireflow.common.ApiException;
 import tech.arqyon.hireflow.identity.AuthController.ConfirmRequest;
 import tech.arqyon.hireflow.identity.AuthController.ForgotRequest;
@@ -28,6 +30,24 @@ class AuthControllerTest {
         new AuthController(supabase, new SessionCookies(false));
     private final Validator validator =
         Validation.buildDefaultValidatorFactory().getValidator();
+
+    @Test
+    void rejectedRefreshCookieUsesSessionExpiredCode() {
+        when(supabase.refresh("bad-refresh"))
+            .thenThrow(new ApiException(HttpStatus.UNAUTHORIZED,
+                "invalid_credentials", "Email or password is incorrect."));
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setCookies(new Cookie("hf_refresh", "bad-refresh"));
+
+        assertThatThrownBy(() -> controller.refresh(
+                request, new MockHttpServletResponse()))
+            .isInstanceOf(ApiException.class)
+            .satisfies(error -> {
+                ApiException api = (ApiException) error;
+                assertThat(api.status()).isEqualTo(HttpStatus.UNAUTHORIZED);
+                assertThat(api.code()).isEqualTo("session_expired");
+            });
+    }
 
     @Test
     void signupAlwaysAnswersVerificationSent() {
