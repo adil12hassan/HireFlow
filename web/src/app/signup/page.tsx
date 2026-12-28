@@ -13,18 +13,19 @@ export default function SignupPage() {
   const [error, setError] = useState<string | null>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"signup" | "resend" | null>(null);
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
-    setBusy(true);
+    if (busy) return;
+    setBusy("signup");
     setError(null);
     setFields({});
     setNotice(null);
     try {
       await authApi.signup(email, password, fullName);
       setNotice(
-        "Check your email for a verification link to finish creating your account.",
+        "If this email can be registered, a verification link is on its way. Check your inbox and spam folder; if it does not arrive in a few minutes, use resend below.",
       );
     } catch (err) {
       if (err instanceof ApiError) {
@@ -34,20 +35,24 @@ export default function SignupPage() {
         setError("Something went wrong. Please try again.");
       }
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
   async function onResend() {
+    if (busy) return;
     if (!email) {
       setError("Enter your email first, then resend the verification link.");
       return;
     }
-    setBusy(true);
+    setBusy("resend");
     setError(null);
+    setNotice(null);
     try {
       await authApi.resend(email);
-      setNotice("If that email needs verification, a new link is on its way.");
+      setNotice(
+        "If that email needs verification, a new link is on its way. Check your inbox and spam folder; delivery depends on the email settings and can take a few minutes.",
+      );
     } catch (err) {
       setError(
         err instanceof ApiError
@@ -55,7 +60,7 @@ export default function SignupPage() {
           : "Something went wrong. Please try again.",
       );
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
@@ -64,7 +69,7 @@ export default function SignupPage() {
       title="Create your account"
       subtitle="One account to find work and to hire."
     >
-      <form onSubmit={onSubmit} className="flex flex-col gap-4">
+      <form onSubmit={onSubmit} aria-busy={busy !== null} className="flex flex-col gap-4">
         <FormError message={error} />
         <FormNotice message={notice} />
         <Field
@@ -76,6 +81,7 @@ export default function SignupPage() {
           value={fullName}
           onChange={(e) => setFullName(e.target.value)}
           error={fields.fullName}
+          disabled={busy !== null}
           placeholder="Your name"
         />
         <Field
@@ -86,6 +92,7 @@ export default function SignupPage() {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           error={fields.email}
+          disabled={busy !== null}
           placeholder="you@example.com"
         />
         <Field
@@ -98,11 +105,22 @@ export default function SignupPage() {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           error={fields.password}
+          disabled={busy !== null}
           placeholder="At least 8 characters"
         />
-        <Button type="submit" disabled={busy} className="mt-1 w-full py-3">
-          {busy ? "Creating account..." : "Create account"}
+        <Button
+          type="submit"
+          loading={busy === "signup"}
+          disabled={busy !== null}
+          className="mt-1 w-full py-3"
+        >
+          {busy === "signup" ? "Creating account..." : "Create account"}
         </Button>
+        <p className="text-center text-xs leading-relaxed text-hf-muted">
+          Verification email is sent by our auth provider (Supabase), not by
+          the HireFlow server. Delivery depends on the Supabase Auth email
+          settings, so a link is not guaranteed until those are configured.
+        </p>
       </form>
       <div className="mt-5 flex flex-col gap-2 text-sm text-hf-muted">
         <p>
@@ -110,10 +128,11 @@ export default function SignupPage() {
           <button
             type="button"
             onClick={onResend}
-            disabled={busy}
-            className="text-hf-accent hover:underline disabled:opacity-50"
+            disabled={busy !== null}
+            aria-busy={busy === "resend" || undefined}
+            className="text-hf-accent hover:underline disabled:cursor-not-allowed disabled:opacity-50"
           >
-            Resend verification
+            {busy === "resend" ? "Sending..." : "Resend verification"}
           </button>
         </p>
         <p>

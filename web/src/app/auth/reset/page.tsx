@@ -18,6 +18,7 @@ function ResetInner() {
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
+    if (busy) return;
     if (!tokenHash) {
       setError("This reset link is missing its token. Request a new one.");
       return;
@@ -42,7 +43,7 @@ function ResetInner() {
 
   return (
     <AuthShell title="Set a new password" subtitle="Choose a password of at least 8 characters.">
-      <form onSubmit={onSubmit} className="flex flex-col gap-4">
+      <form onSubmit={onSubmit} aria-busy={busy} className="flex flex-col gap-4">
         <FormError message={error} />
         {!tokenHash ? (
           <p className="text-sm text-hf-muted">
@@ -62,9 +63,15 @@ function ResetInner() {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           error={fields.newPassword}
+          disabled={busy}
           placeholder="At least 8 characters"
         />
-        <Button type="submit" disabled={busy || !tokenHash} className="mt-1 w-full py-3">
+        <Button
+          type="submit"
+          loading={busy}
+          disabled={busy || !tokenHash}
+          className="mt-1 w-full py-3"
+        >
           {busy ? "Saving..." : "Save new password"}
         </Button>
       </form>

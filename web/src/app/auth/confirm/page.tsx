@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { AuthShell } from "@/components/AuthShell";
-import { Button, FormError } from "@/components/ui";
+import { Button, FormError, Spinner } from "@/components/ui";
 import { ApiError, authApi } from "@/lib/api";
 
 function ConfirmInner() {
@@ -50,7 +50,12 @@ function ConfirmInner() {
           to resend the verification link.
         </p>
       ) : (
-        <p className="text-sm text-hf-muted" role="status">
+        <p
+          className="flex items-center gap-2 text-sm text-hf-muted"
+          role="status"
+          aria-busy={!done}
+        >
+          <Spinner label={done ? "Verified" : "Verifying"} />
           {done ? "Verified. Taking you to HireFlow..." : "Verifying..."}
         </p>
       )}

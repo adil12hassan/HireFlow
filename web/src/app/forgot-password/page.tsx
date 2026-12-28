@@ -15,6 +15,7 @@ export default function ForgotPasswordPage() {
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
+    if (busy) return;
     setBusy(true);
     setError(null);
     setFields({});
@@ -22,7 +23,7 @@ export default function ForgotPasswordPage() {
     try {
       await authApi.forgot(email);
       setNotice(
-        "If an account exists for that email, a password reset link is on its way.",
+        "If an account exists for that email, a password reset link is on its way. Check your inbox and spam folder; if it does not arrive in a few minutes, try again.",
       );
     } catch (err) {
       if (err instanceof ApiError) {
@@ -41,7 +42,7 @@ export default function ForgotPasswordPage() {
       title="Forgot your password?"
       subtitle="We will email you a reset link."
     >
-      <form onSubmit={onSubmit} className="flex flex-col gap-4">
+      <form onSubmit={onSubmit} aria-busy={busy} className="flex flex-col gap-4">
         <FormError message={error} />
         <FormNotice message={notice} />
         <Field
@@ -52,11 +53,21 @@ export default function ForgotPasswordPage() {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           error={fields.email}
+          disabled={busy}
           placeholder="you@example.com"
         />
-        <Button type="submit" disabled={busy} className="mt-1 w-full py-3">
+        <Button
+          type="submit"
+          loading={busy}
+          disabled={busy}
+          className="mt-1 w-full py-3"
+        >
           {busy ? "Sending..." : "Send reset link"}
         </Button>
+        <p className="text-center text-xs leading-relaxed text-hf-muted">
+          Reset email is sent by our auth provider (Supabase). Delivery
+          depends on the Supabase Auth email settings.
+        </p>
       </form>
       <p className="mt-5 text-sm text-hf-muted">
         Remembered it?{" "}

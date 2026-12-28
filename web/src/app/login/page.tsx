@@ -14,13 +14,15 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"login" | "resend" | null>(null);
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
-    setBusy(true);
+    if (busy) return;
+    setBusy("login");
     setError(null);
     setFields({});
+    setNotice(null);
     try {
       await authApi.login(email, password);
       router.push("/home");
@@ -32,21 +34,23 @@ export default function LoginPage() {
         setError("Something went wrong. Please try again.");
       }
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
   async function onResend() {
+    if (busy) return;
     if (!email) {
       setError("Enter your email first, then resend the verification link.");
       return;
     }
-    setBusy(true);
+    setBusy("resend");
     setError(null);
+    setNotice(null);
     try {
       await authApi.resend(email);
       setNotice(
-        "If that email needs verification, a new link is on its way.",
+        "If that email needs verification, a new link is on its way. Check your inbox and spam folder; delivery depends on the email settings and can take a few minutes.",
       );
     } catch (err) {
       setError(
@@ -55,13 +59,13 @@ export default function LoginPage() {
           : "Something went wrong. Please try again.",
       );
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
   return (
     <AuthShell title="Welcome back" subtitle="Sign in to your HireFlow account.">
-      <form onSubmit={onSubmit} className="flex flex-col gap-4">
+      <form onSubmit={onSubmit} aria-busy={busy !== null} className="flex flex-col gap-4">
         <FormError message={error} />
         <FormNotice message={notice} />
         <Field
@@ -72,6 +76,7 @@ export default function LoginPage() {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           error={fields.email}
+          disabled={busy !== null}
           placeholder="you@example.com"
         />
         <Field
@@ -82,11 +87,22 @@ export default function LoginPage() {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           error={fields.password}
+          disabled={busy !== null}
           placeholder="Your password"
         />
-        <Button type="submit" disabled={busy} className="mt-1 w-full py-3">
-          {busy ? "Signing in..." : "Sign in"}
+        <Button
+          type="submit"
+          loading={busy === "login"}
+          disabled={busy !== null}
+          className="mt-1 w-full py-3"
+        >
+          {busy === "login" ? "Signing in..." : "Sign in"}
         </Button>
+        {busy === "login" ? (
+          <p role="status" className="text-center text-sm text-hf-muted">
+            Checking your details...
+          </p>
+        ) : null}
       </form>
       <div className="mt-5 flex flex-col gap-2 text-sm text-hf-muted">
         <p>
@@ -99,10 +115,11 @@ export default function LoginPage() {
           <button
             type="button"
             onClick={onResend}
-            disabled={busy}
-            className="text-hf-accent hover:underline disabled:opacity-50"
+            disabled={busy !== null}
+            aria-busy={busy === "resend" || undefined}
+            className="text-hf-accent hover:underline disabled:cursor-not-allowed disabled:opacity-50"
           >
-            Resend it
+            {busy === "resend" ? "Sending..." : "Resend it"}
           </button>
         </p>
         <p>

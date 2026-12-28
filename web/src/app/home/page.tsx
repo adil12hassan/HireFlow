@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Button, Card } from "@/components/ui";
+import { Button, Card, Spinner } from "@/components/ui";
 import { ApiError, authApi, profileApi, type ProfileResponse } from "@/lib/api";
 
 type State =
@@ -16,6 +16,7 @@ type State =
 export default function HomePage() {
   const router = useRouter();
   const [state, setState] = useState<State>({ kind: "loading" });
+  const [signingOut, setSigningOut] = useState(false);
 
   useEffect(() => {
     profileApi
@@ -39,6 +40,8 @@ export default function HomePage() {
   }, []);
 
   async function onLogout() {
+    if (signingOut) return;
+    setSigningOut(true);
     try {
       await authApi.logout();
     } finally {
@@ -50,7 +53,12 @@ export default function HomePage() {
     <div className="mx-auto max-w-3xl px-5 py-14">
       <Card className="p-8">
         {state.kind === "loading" ? (
-          <p className="text-hf-muted" role="status">
+          <p
+            className="flex items-center gap-2 text-hf-muted"
+            role="status"
+            aria-busy="true"
+          >
+            <Spinner label="Loading your account" />
             Loading your account...
           </p>
         ) : null}
@@ -109,8 +117,14 @@ export default function HomePage() {
         ) : null}
 
         {state.kind === "profile" || state.kind === "no-profile" ? (
-          <Button variant="secondary" className="mt-6" onClick={onLogout}>
-            Sign out
+          <Button
+            variant="secondary"
+            className="mt-6"
+            loading={signingOut}
+            disabled={signingOut}
+            onClick={onLogout}
+          >
+            {signingOut ? "Signing out..." : "Sign out"}
           </Button>
         ) : null}
       </Card>
