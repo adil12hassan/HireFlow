@@ -75,8 +75,8 @@ public class JobService {
         int safePage = Math.max(page, 0);
         int safeSize = Math.min(Math.max(size, 1), 50);
         Page<Job> result = jobs.searchPublic(Instant.now(),
-            blankToNull(q), blankToNull(location), blankToNull(workplace),
-            blankToNull(jobType), blankToNull(level),
+            blankToEmpty(q), blankToEmpty(location), blankToEmpty(workplace),
+            blankToEmpty(jobType), blankToEmpty(level),
             PageRequest.of(safePage, safeSize));
         return new JobPageResponse(
             result.getContent().stream().map(JobResponse::from).toList(),
@@ -317,5 +317,9 @@ public class JobService {
 
     private String blankToNull(String value) {
         return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    private String blankToEmpty(String value) {
+        return value == null || value.isBlank() ? "" : value.trim();
     }
 }

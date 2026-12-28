@@ -21,14 +21,14 @@ public interface JobRepository extends JpaRepository<Job, UUID> {
         select j from Job j
         where j.status = 'open'
           and (j.expiresAt is null or j.expiresAt > :now)
-          and (:q is null
+          and (:q = ''
                or lower(j.title) like lower(concat('%', :q, '%'))
                or lower(j.description) like lower(concat('%', :q, '%')))
-          and (:location is null
+          and (:location = ''
                or lower(j.location) like lower(concat('%', :location, '%')))
-          and (:workplace is null or j.workplace = :workplace)
-          and (:jobType is null or j.jobType = :jobType)
-          and (:level is null or j.level = :level)
+          and (:workplace = '' or j.workplace = :workplace)
+          and (:jobType = '' or j.jobType = :jobType)
+          and (:level = '' or j.level = :level)
         order by j.publishedAt desc, j.id desc
         """)
     Page<Job> searchPublic(@Param("now") Instant now,

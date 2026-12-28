@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -96,8 +95,8 @@ class JobServiceTest {
 
     @Test
     void publicSearchCapsPageSizeAndUsesOpenOnlyQuery() {
-        when(jobs.searchPublic(any(Instant.class), eq("java"), isNull(),
-                eq("remote"), isNull(), isNull(), any(Pageable.class)))
+        when(jobs.searchPublic(any(Instant.class), eq("java"), eq(""),
+                eq("remote"), eq(""), eq(""), any(Pageable.class)))
             .thenReturn(new PageImpl<>(List.of()));
 
         JobPageResponse response = service.searchPublic(
@@ -105,7 +104,7 @@ class JobServiceTest {
 
         assertThat(response.size()).isEqualTo(50);
         assertThat(response.items()).isEmpty();
-        verify(jobs).searchPublic(any(Instant.class), eq("java"), isNull(),
-            eq("remote"), isNull(), isNull(), any(Pageable.class));
+        verify(jobs).searchPublic(any(Instant.class), eq("java"), eq(""),
+            eq("remote"), eq(""), eq(""), any(Pageable.class));
     }
 }
