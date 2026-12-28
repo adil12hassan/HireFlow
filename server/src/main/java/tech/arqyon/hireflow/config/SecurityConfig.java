@@ -29,11 +29,13 @@ public class SecurityConfig {
     private final CookieSessionFilter cookieSessionFilter;
     private final RateLimitFilter rateLimitFilter;
     private final AccountStatusFilter accountStatusFilter;
+    private final ApiSecurityErrorHandler apiSecurityErrorHandler;
 
     public SecurityConfig(
             CookieSessionFilter cookieSessionFilter,
             RateLimiter rateLimiter,
             ProfileRepository profiles,
+            ApiSecurityErrorHandler apiSecurityErrorHandler,
             @Value("${hireflow.rate-limit.enabled:true}")
             boolean rateLimitEnabled) {
         this.cookieSessionFilter = cookieSessionFilter;
@@ -43,6 +45,7 @@ public class SecurityConfig {
             new RateLimitFilter(rateLimiter, rateLimitEnabled);
         this.accountStatusFilter =
             new AccountStatusFilter(profiles);
+        this.apiSecurityErrorHandler = apiSecurityErrorHandler;
     }
 
     @Bean
@@ -52,6 +55,9 @@ public class SecurityConfig {
             .cors(Customizer.withDefaults())
             .sessionManagement(session ->
                 session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .exceptionHandling(errors -> errors
+                .authenticationEntryPoint(apiSecurityErrorHandler)
+                .accessDeniedHandler(apiSecurityErrorHandler))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.GET,
                     "/actuator/health", "/actuator/health/**", "/actuator/info")
@@ -74,7 +80,9 @@ public class SecurityConfig {
                     "/api/v1/auth/logout")
                     .permitAll()
                 .anyRequest().authenticated())
-            .oauth2ResourceServer(oauth2 -> oauth2.jwt(Customizer.withDefaults()))
+            .oauth2ResourceServer(oauth2 -> oauth2
+                .authenticationEntryPoint(apiSecurityErrorHandler)
+                .jwt(Customizer.withDefaults()))
             .addFilterBefore(cookieSessionFilter,
                 BearerTokenAuthenticationFilter.class)
             .addFilterAfter(rateLimitFilter,
