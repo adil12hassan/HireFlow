@@ -75,6 +75,10 @@ management:
   health:
     redis:
       enabled: false
+    # SMTP is optional; email stays queued in the outbox until
+    # it is configured, so unconfigured mail must not fail health.
+    mail:
+      enabled: false
 
 logging:
   level:
