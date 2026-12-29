@@ -123,7 +123,8 @@ public class SupabaseAuthClient {
         // GoTrue /verify expects type "email" for a signup
         // confirmation token hash; "signup" is the template/resend
         // name and is rejected as an invalid token. Clients may
-        // send either, so normalize here.
+        // send either, so normalize here. Magic link tokens keep
+        // their own type "magiclink" and pass through unchanged.
         return verify(tokenHash, "signup".equals(type) ? "email" : type);
     }
 
@@ -252,6 +253,14 @@ public class SupabaseAuthClient {
             return tokens;
         } catch (RestClientResponseException ex) {
             logSupabaseFailure("token", ex);
+            // An unverified account with the right password gets a
+            // clear next step instead of a wrong-password dead end.
+            // GoTrue only returns this after the password matched,
+            // so it does not help probe which emails exist.
+            if ("password".equals(grantType)
+                    && "email_not_confirmed".equals(errorCode(ex))) {
+                throw emailNotConfirmed();
+            }
             // Credential failures stay generic so nobody can probe
             // which emails exist; provider failures are not the
             // user's password and must not look like one.
@@ -327,6 +336,13 @@ public class SupabaseAuthClient {
     private ApiException invalidCredentials() {
         return new ApiException(HttpStatus.UNAUTHORIZED,
             "invalid_credentials", "Email or password is incorrect.");
+    }
+
+    private ApiException emailNotConfirmed() {
+        return new ApiException(HttpStatus.FORBIDDEN,
+            "email_not_confirmed",
+            "Please verify your email first. We can send you a "
+                + "new verification link.");
     }
 
     private ApiException invalidOrExpiredLink() {
