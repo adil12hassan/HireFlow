@@ -13,8 +13,60 @@
  * localhost site with 127.0.0.1 API can lose the cookie between
  * email confirmation and the next request ("not signed in").
  */
-const API_BASE =
+const CONFIGURED_API_BASE =
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4988";
+
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1"]);
+
+/**
+ * Resolve the API base for this request.
+ *
+ * Local development: if the configured API host is localhost or
+ * 127.0.0.1, rewrite it to the exact host in the address bar,
+ * keeping the port. The session cookie is host-scoped, so opening
+ * the site via 127.0.0.1:3000 while the API base says localhost
+ * (or the reverse, or a stale .env.local) loses the cookie and
+ * login appears to succeed then says "not signed in". Matching
+ * the page host makes either address work.
+ *
+ * Production: a non-local configured host is respected unchanged.
+ */
+export function apiBase(): string {
+  if (typeof window === "undefined") return CONFIGURED_API_BASE;
+  try {
+    const url = new URL(CONFIGURED_API_BASE);
+    if (LOCAL_HOSTS.has(url.hostname) && LOCAL_HOSTS.has(window.location.hostname)) {
+      url.hostname = window.location.hostname;
+      return url.origin;
+    }
+  } catch {
+    // Malformed env value: fall through to the configured string,
+    // fetch will surface a readable network error.
+  }
+  return CONFIGURED_API_BASE;
+}
+
+/**
+ * Confirm the session cookie actually stuck after login/confirm.
+ * GET /me: 200 = profile exists, 404 = signed in without a
+ * profile yet. Both count as signed in. One retry covers a
+ * cookie that lands a beat late. Returns false only when the
+ * session really is not established.
+ */
+export async function verifySession(): Promise<boolean> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      await profileApi.me();
+      return true;
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) return true;
+      if (attempt === 0) {
+        await new Promise((resolve) => setTimeout(resolve, 600));
+      }
+    }
+  }
+  return false;
+}
 
 export class ApiError extends Error {
   readonly status: number;
@@ -47,7 +99,7 @@ async function request<T>(path: string, init: RequestInit): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
-    response = await fetch(`${API_BASE}${path}`, {
+    response = await fetch(`${apiBase()}${path}`, {
       ...init,
       credentials: "include",
       signal: controller.signal,
