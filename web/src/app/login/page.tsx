@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { AuthShell } from "@/components/AuthShell";
+import { AuthVisual } from "@/components/AuthVisual";
+import { PasswordField } from "@/components/PasswordField";
 import { Button, Field, FormError, FormNotice } from "@/components/ui";
 import { ApiError, authApi, emailFailureMessage, isSuccess } from "@/lib/api";
 
@@ -70,7 +72,11 @@ export default function LoginPage() {
   }
 
   return (
-    <AuthShell title="Welcome back" subtitle="Sign in to your HireFlow account.">
+    <AuthShell
+      title="Welcome back"
+      subtitle="Sign in to your HireFlow account."
+      visual={<AuthVisual />}
+    >
       <form onSubmit={onSubmit} aria-busy={busy !== null} className="flex flex-col gap-4">
         <FormError message={error} />
         <FormNotice message={notice} />
@@ -107,9 +113,8 @@ export default function LoginPage() {
           disabled={busy !== null}
           placeholder="you@example.com"
         />
-        <Field
+        <PasswordField
           label="Password"
-          type="password"
           autoComplete="current-password"
           required
           value={password}

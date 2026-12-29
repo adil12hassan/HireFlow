@@ -18,6 +18,8 @@ export default function HomePage() {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [signingOut, setSigningOut] = useState(false);
 
+  const [reloadKey, setReloadKey] = useState(0);
+
   useEffect(() => {
     profileApi
       .me()
@@ -37,7 +39,7 @@ export default function HomePage() {
           });
         }
       });
-  }, []);
+  }, [reloadKey]);
 
   async function onLogout() {
     if (signingOut) return;
@@ -71,6 +73,13 @@ export default function HomePage() {
             <p className="mt-2 text-hf-muted">
               Sign in to see your HireFlow home.
             </p>
+            <Button
+              variant="secondary"
+              className="mt-5 mr-3"
+              onClick={() => { setState({ kind: "loading" }); setReloadKey((k) => k + 1); }}
+            >
+              Check again
+            </Button>
             <Link
               href="/login"
               className="mt-5 inline-block rounded-full bg-hf-accent-bg px-5 py-2.5 text-sm font-medium text-white transition hover:opacity-90"
@@ -113,6 +122,13 @@ export default function HomePage() {
               Could not load your account
             </h1>
             <p className="mt-2 text-hf-muted">{state.message}</p>
+            <Button
+              variant="secondary"
+              className="mt-5"
+              onClick={() => { setState({ kind: "loading" }); setReloadKey((k) => k + 1); }}
+            >
+              Try again
+            </Button>
           </>
         ) : null}
 

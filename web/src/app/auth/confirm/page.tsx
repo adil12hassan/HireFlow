@@ -5,7 +5,13 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, type FormEvent } from "react";
 import { AuthShell } from "@/components/AuthShell";
 import { Button, Field, FormError, FormNotice, Spinner } from "@/components/ui";
-import { ApiError, authApi, emailFailureMessage, isSuccess } from "@/lib/api";
+import {
+  ApiError,
+  authApi,
+  emailFailureMessage,
+  isSuccess,
+  profileApi,
+} from "@/lib/api";
 
 function ConfirmInner() {
   const router = useRouter();
@@ -32,9 +38,30 @@ function ConfirmInner() {
     window.history.replaceState(null, "", "/auth/confirm");
     authApi
       .confirm(tokenHash, type)
-      .then(() => {
-        setDone(true);
-        router.push("/home");
+      .then(async () => {
+        // Verified is not enough: prove the session cookie works
+        // before redirecting, or /home bounces to "not signed in".
+        // 404 from /me means signed in without a profile yet.
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            await profileApi.me();
+            setDone(true);
+            router.push("/home");
+            return;
+          } catch (err) {
+            if (err instanceof ApiError && err.status === 404) {
+              setDone(true);
+              router.push("/home");
+              return;
+            }
+            if (attempt === 0) {
+              await new Promise((r) => setTimeout(r, 600));
+            }
+          }
+        }
+        setError(
+          "Your email is verified, but we could not start your session in this browser. Please sign in with your email and password.",
+        );
       })
       .catch((err: unknown) => {
         setError(
