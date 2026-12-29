@@ -149,6 +149,9 @@ public class AuthController {
             if (accessToken != null) {
                 supabase.logout(accessToken);
             }
+        } catch (RuntimeException ex) {
+            // Provider failure is already logged by the client
+            // without secrets; local sign-out must still succeed.
         } finally {
             // Local sign-out always succeeds: cookies clear even if
             // the provider call fails.

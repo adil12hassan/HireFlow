@@ -112,7 +112,7 @@ class SupabaseAuthClientTest {
         server.expect(requestTo(startsWith(BASE + "/recover")))
             .andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS)
                 .contentType(MediaType.APPLICATION_JSON)
-                .body("{\"error_code\":\""over_email_send_rate_limit\"}"));
+                .body("{\"error_code\":\"over_email_send_rate_limit\"}"));
 
         assertThatThrownBy(
                 () -> client.forgotPassword("adil@example.com"))
