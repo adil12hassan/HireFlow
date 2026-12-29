@@ -120,7 +120,11 @@ public class SupabaseAuthClient {
 
     /** Exchanges an email confirmation token hash for a session. */
     public AuthTokens confirmEmail(String tokenHash, String type) {
-        return verify(tokenHash, type);
+        // GoTrue /verify expects type "email" for a signup
+        // confirmation token hash; "signup" is the template/resend
+        // name and is rejected as an invalid token. Clients may
+        // send either, so normalize here.
+        return verify(tokenHash, "signup".equals(type) ? "email" : type);
     }
 
     /** Asks Supabase to email a password-reset link. */

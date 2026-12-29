@@ -166,7 +166,7 @@ class SupabaseAuthClientTest {
     void confirmInvalidTokenIsGenericBadRequest() {
         server.expect(requestTo(BASE + "/verify"))
             .andExpect(method(HttpMethod.POST))
-            .andExpect(jsonPath("$.type").value("signup"))
+            .andExpect(jsonPath("$.type").value("email"))
             .andExpect(jsonPath("$.token_hash").value("bad-hash"))
             .andRespond(withStatus(HttpStatus.UNAUTHORIZED)
                 .contentType(MediaType.APPLICATION_JSON)
@@ -179,6 +179,20 @@ class SupabaseAuthClientTest {
                 assertThat(api.status()).isEqualTo(HttpStatus.BAD_REQUEST);
                 assertThat(api.code()).isEqualTo("invalid_or_expired_link");
             });
+        server.verify();
+    }
+
+    @Test
+    void confirmSignupTypeIsNormalizedToEmailForSupabase() {
+        server.expect(requestTo(BASE + "/verify"))
+            .andExpect(method(HttpMethod.POST))
+            .andExpect(jsonPath("$.type").value("email"))
+            .andExpect(jsonPath("$.token_hash").value("token-hash"))
+            .andRespond(withSuccess(TOKENS_JSON, MediaType.APPLICATION_JSON));
+
+        AuthTokens tokens = client.confirmEmail("token-hash", "signup");
+
+        assertThat(tokens.accessToken()).isEqualTo("access-1");
         server.verify();
     }
 
