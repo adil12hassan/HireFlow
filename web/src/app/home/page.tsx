@@ -50,7 +50,7 @@ export default function HomePage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-5 py-14">
+    <div className="hf-rise mx-auto max-w-3xl px-5 py-14">
       <Card className="p-8">
         {state.kind === "loading" ? (
           <p
@@ -73,7 +73,7 @@ export default function HomePage() {
             </p>
             <Link
               href="/login"
-              className="mt-5 inline-block rounded-full bg-hf-accent px-5 py-2.5 text-sm font-medium text-white transition hover:opacity-90"
+              className="mt-5 inline-block rounded-full bg-hf-accent-bg px-5 py-2.5 text-sm font-medium text-white transition hover:opacity-90"
             >
               Sign in
             </Link>

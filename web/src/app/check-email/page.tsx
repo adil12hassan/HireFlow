@@ -49,48 +49,99 @@ function CheckEmailInner() {
     }
   }
 
+  const steps =
+    context === "reset"
+      ? [
+          "Open your mailbox and find the HireFlow email.",
+          "Click the reset link in that email.",
+          "Set a new password and you will be signed in automatically.",
+        ]
+      : [
+          "Open your mailbox and find the HireFlow email.",
+          "Click the verification link in that email.",
+          "You will be signed in automatically - no need to log in again.",
+        ];
+
   return (
     <AuthShell
       title="Check your email"
       subtitle={
         context === "reset"
-          ? "We have sent a password reset link."
-          : "We have sent a verification link."
+          ? "A password reset link is on its way."
+          : "A verification link is on its way."
       }
     >
-      <div className="flex flex-col gap-4">
-        <FormError message={error} />
-        <FormNotice message={notice} />
-        <p className="text-sm leading-relaxed text-hf-muted">
-          Email sent{email ? (
+      <div className="flex flex-col gap-5">
+        <div
+          aria-hidden="true"
+          className="hf-pop mx-auto flex h-16 w-16 items-center justify-center rounded-[22px] bg-gradient-to-br from-[#0a84ff] to-[#bf5af2] shadow-[0_14px_30px_rgba(10,132,255,0.4)]"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            className="h-8 w-8 text-white"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <rect x="3" y="5" width="18" height="14" rx="3" />
+            <path d="m4 7 8 6 8-6" />
+          </svg>
+        </div>
+
+        <p className="text-center text-[15px] leading-relaxed text-hf-muted">
+          Email has been sent
+          {email ? (
             <>
               {" "}
-              to <span className="text-hf-text">{email}</span>
+              to{" "}
+              <span className="font-medium text-hf-text">{email}</span>
             </>
-          ) : null}
-          . Open your mailbox and click the link in the email.{" "}
-          {context === "reset"
-            ? "You will set a new password and then be signed in automatically."
-            : "You will be signed in automatically and taken to HireFlow."}
+          ) : (
+            " to your mailbox"
+          )}
+          . Kindly check your mailbox and verify.
         </p>
-        <p className="text-sm leading-relaxed text-hf-muted">
-          It can take a few minutes. If you do not see it, check the spam
-          or junk folder before resending.
+
+        <ol className="flex flex-col gap-3">
+          {steps.map((step, index) => (
+            <li key={step} className="flex items-start gap-3 text-sm">
+              <span
+                aria-hidden="true"
+                className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-hf-accent-bg text-xs font-semibold text-white"
+              >
+                {index + 1}
+              </span>
+              <span className="leading-relaxed text-hf-muted">{step}</span>
+            </li>
+          ))}
+        </ol>
+
+        <p className="rounded-2xl border border-hf-border bg-hf-solid/70 px-4 py-3 text-[13px] leading-relaxed text-hf-muted">
+          The link opens in a new tab and signs you in there. After that,
+          you can safely close this old tab. It can take a few minutes -
+          check the spam or junk folder before resending.
         </p>
+
+        <FormError message={error} />
+        <FormNotice message={notice} />
+
         <Button
           type="button"
           loading={busy}
           disabled={busy}
           onClick={onResend}
-          className="mt-1 w-full py-3"
+          className="w-full py-3"
         >
           {busy ? "Sending..." : "Resend email"}
         </Button>
-        <p className="text-center text-sm text-hf-muted">
-          <Link href="/login" className="text-hf-accent hover:underline">
-            Back to sign in
-          </Link>
-        </p>
+        <Link
+          href="/login"
+          className="inline-flex w-full items-center justify-center rounded-full border border-hf-border bg-hf-solid/80 px-5 py-3 text-sm font-medium transition duration-200 hover:-translate-y-px hover:bg-hf-solid active:scale-[0.98]"
+        >
+          I have verified, sign in
+        </Link>
       </div>
     </AuthShell>
   );
