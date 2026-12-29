@@ -1,0 +1,169 @@
+/**
+ * Typed client for the HireFlow server API.
+ *
+ * Auth is HttpOnly cookies set by the server. This module never
+ * reads, stores, or sends tokens: fetch sends cookies with
+ * credentials: "include" and the browser adds the Origin header
+ * the server checks on cookie-authenticated writes.
+ */
+
+const API_BASE =
+  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:4988";
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly fields: Record<string, string>;
+
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    fields: Record<string, string> = {},
+  ) {
+    super(message);
+    this.status = status;
+    this.code = code;
+    this.fields = fields;
+  }
+}
+
+interface ApiErrorBody {
+  code?: string;
+  message?: string;
+  fields?: Record<string, string>;
+}
+
+const REQUEST_TIMEOUT_MS = 15_000;
+
+async function request<T>(path: string, init: RequestInit): Promise<T> {
+  let response: Response;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      ...init,
+      credentials: "include",
+      signal: controller.signal,
+      headers: {
+        "Content-Type": "application/json",
+        ...init.headers,
+      },
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") {
+      throw new ApiError(
+        0,
+        "timeout_error",
+        "The server took too long to respond. Kindly try again.",
+      );
+    }
+    throw new ApiError(
+      0,
+      "network_error",
+      "Could not reach the HireFlow server. Check it is running and try again.",
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+
+  const body: unknown = await response.json().catch(() => null);
+  if (!response.ok) {
+    const error = (body ?? {}) as ApiErrorBody;
+    throw new ApiError(
+      response.status,
+      error.code ?? "unknown_error",
+      error.message ?? "Something went wrong. Please try again.",
+      error.fields ?? {},
+    );
+  }
+  return body as T;
+}
+
+function post<T>(path: string, payload: unknown): Promise<T> {
+  return request<T>(path, { method: "POST", body: JSON.stringify(payload) });
+}
+
+export interface StatusResponse {
+  status: string;
+  /**
+   * True when the server accepted the request. For email flows it
+   * means the auth provider accepted the email for sending; inbox
+   * delivery itself is never claimed as proven. Older servers may
+   * omit the field, so a 2xx without it still counts as success.
+   */
+  success?: boolean;
+}
+
+/** Branch on success === true, tolerating older servers. */
+export function isSuccess(response: StatusResponse): boolean {
+  return response.success !== false;
+}
+
+/**
+ * Honest email failure wording for the UI. The server already
+ * sends this message; this keeps the same promise when the
+ * request never reached it (network error or timeout).
+ */
+export function emailFailureMessage(err: unknown): string {
+  if (err instanceof ApiError) {
+    if (err.message.toLowerCase().includes("could not be delivered")) {
+      return err.message;
+    }
+    if (
+      err.code === "auth_unavailable" ||
+      err.code === "rate_limited" ||
+      err.code === "network_error" ||
+      err.code === "timeout_error"
+    ) {
+      return "Your email could not be delivered. Kindly try again.";
+    }
+    return err.message;
+  }
+  return "Your email could not be delivered. Kindly try again.";
+}
+
+export interface ProfileResponse {
+  id: string;
+  slug: string;
+  fullName: string;
+  headline: string | null;
+  location: string | null;
+}
+
+export const authApi = {
+  login(email: string, password: string) {
+    return post<StatusResponse>("/api/v1/auth/login", { email, password });
+  },
+  signup(email: string, password: string, fullName: string) {
+    return post<StatusResponse>("/api/v1/auth/signup", {
+      email,
+      password,
+      fullName,
+    });
+  },
+  confirm(tokenHash: string, type: string) {
+    return post<StatusResponse>("/api/v1/auth/confirm", { tokenHash, type });
+  },
+  forgot(email: string) {
+    return post<StatusResponse>("/api/v1/auth/forgot", { email });
+  },
+  reset(tokenHash: string, newPassword: string) {
+    return post<StatusResponse>("/api/v1/auth/reset", {
+      tokenHash,
+      newPassword,
+    });
+  },
+  resend(email: string) {
+    return post<StatusResponse>("/api/v1/auth/resend", { email });
+  },
+  logout() {
+    return post<StatusResponse>("/api/v1/auth/logout", {});
+  },
+};
+
+export const profileApi = {
+  me() {
+    return request<ProfileResponse>("/api/v1/me", { method: "GET" });
+  },
+};

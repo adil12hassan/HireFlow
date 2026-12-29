@@ -1,0 +1,134 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState, type FormEvent } from "react";
+import { AuthShell } from "@/components/AuthShell";
+import { Button, Field, FormError, FormNotice } from "@/components/ui";
+import { ApiError, authApi } from "@/lib/api";
+
+export default function LoginPage() {
+  const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [fields, setFields] = useState<Record<string, string>>({});
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState<"login" | "resend" | null>(null);
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    if (busy) return;
+    setBusy("login");
+    setError(null);
+    setFields({});
+    setNotice(null);
+    try {
+      await authApi.login(email, password);
+      router.push("/home");
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setError(err.message);
+        setFields(err.fields);
+      } else {
+        setError("Something went wrong. Please try again.");
+      }
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function onResend() {
+    if (busy) return;
+    if (!email) {
+      setError("Enter your email first, then resend the verification link.");
+      return;
+    }
+    setBusy("resend");
+    setError(null);
+    setNotice(null);
+    try {
+      await authApi.resend(email);
+      setNotice(
+        "If that email needs verification, a new link is on its way. Check your inbox and spam folder; delivery depends on the email settings and can take a few minutes.",
+      );
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : "Something went wrong. Please try again.",
+      );
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <AuthShell title="Welcome back" subtitle="Sign in to your HireFlow account.">
+      <form onSubmit={onSubmit} aria-busy={busy !== null} className="flex flex-col gap-4">
+        <FormError message={error} />
+        <FormNotice message={notice} />
+        <Field
+          label="Email"
+          type="email"
+          autoComplete="email"
+          required
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          error={fields.email}
+          disabled={busy !== null}
+          placeholder="you@example.com"
+        />
+        <Field
+          label="Password"
+          type="password"
+          autoComplete="current-password"
+          required
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          error={fields.password}
+          disabled={busy !== null}
+          placeholder="Your password"
+        />
+        <Button
+          type="submit"
+          loading={busy === "login"}
+          disabled={busy !== null}
+          className="mt-1 w-full py-3"
+        >
+          {busy === "login" ? "Signing in..." : "Sign in"}
+        </Button>
+        {busy === "login" ? (
+          <p role="status" className="text-center text-sm text-hf-muted">
+            Checking your details...
+          </p>
+        ) : null}
+      </form>
+      <div className="mt-5 flex flex-col gap-2 text-sm text-hf-muted">
+        <p>
+          <Link href="/forgot-password" className="text-hf-accent hover:underline">
+            Forgot your password?
+          </Link>
+        </p>
+        <p>
+          Need a verification link?{" "}
+          <button
+            type="button"
+            onClick={onResend}
+            disabled={busy !== null}
+            aria-busy={busy === "resend" || undefined}
+            className="text-hf-accent hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {busy === "resend" ? "Sending..." : "Resend it"}
+          </button>
+        </p>
+        <p>
+          New to HireFlow?{" "}
+          <Link href="/signup" className="text-hf-accent hover:underline">
+            Create an account
+          </Link>
+        </p>
+      </div>
+    </AuthShell>
+  );
+}
