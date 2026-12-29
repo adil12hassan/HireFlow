@@ -51,10 +51,11 @@ class AuthControllerTest {
 
     @Test
     void signupAlwaysAnswersVerificationSent() {
-        Map<String, String> body = controller.signup(new SignupRequest(
+        Map<String, Object> body = controller.signup(new SignupRequest(
             "adil@example.com", "long-enough-password", "Syed Adil Hassan"));
 
-        assertThat(body).containsEntry("status", "verification_sent");
+        assertThat(body).containsEntry("success", true)
+            .containsEntry("status", "verification_sent");
         verify(supabase).signUp(
             "adil@example.com", "long-enough-password", "Syed Adil Hassan");
     }
@@ -62,8 +63,10 @@ class AuthControllerTest {
     @Test
     void forgotAndResendAlwaysAnswerGenericStatus() {
         assertThat(controller.forgot(new ForgotRequest("adil@example.com")))
+            .containsEntry("success", true)
             .containsEntry("status", "reset_sent");
         assertThat(controller.resend(new ResendRequest("adil@example.com")))
+            .containsEntry("success", true)
             .containsEntry("status", "verification_sent");
     }
 
@@ -73,10 +76,11 @@ class AuthControllerTest {
             .thenReturn(new AuthTokens("access-1", "refresh-1", 3600));
         MockHttpServletResponse response = new MockHttpServletResponse();
 
-        Map<String, String> body = controller.confirm(
+        Map<String, Object> body = controller.confirm(
             new ConfirmRequest("token-hash", "signup"), response);
 
-        assertThat(body).containsEntry("status", "signed_in");
+        assertThat(body).containsEntry("success", true)
+            .containsEntry("status", "signed_in");
         assertThat(response.getHeaders(HttpHeaders.SET_COOKIE))
             .anyMatch(cookie -> cookie.startsWith("hf_access=access-1")
                 && cookie.contains("HttpOnly"))
@@ -108,10 +112,11 @@ class AuthControllerTest {
             .thenReturn(new AuthTokens("access-2", "refresh-2", 3600));
         MockHttpServletResponse response = new MockHttpServletResponse();
 
-        Map<String, String> body = controller.reset(
+        Map<String, Object> body = controller.reset(
             new ResetRequest("token-hash", "new-long-password"), response);
 
-        assertThat(body).containsEntry("status", "signed_in");
+        assertThat(body).containsEntry("success", true)
+            .containsEntry("status", "signed_in");
         assertThat(response.getHeaders(HttpHeaders.SET_COOKIE))
             .anyMatch(cookie -> cookie.startsWith("hf_access=access-2")
                 && cookie.contains("HttpOnly"));
@@ -128,5 +133,39 @@ class AuthControllerTest {
             "token-hash", "recovery"))).isNotEmpty();
         assertThat(validator.validate(new SignupRequest(
             "adil@example.com", "long-enough-password", null))).isEmpty();
+    }
+
+    @Test
+    void logoutClearsCookiesEvenWhenProviderFails() {
+        org.mockito.Mockito.doThrow(new ApiException(
+                HttpStatus.SERVICE_UNAVAILABLE, "auth_unavailable",
+                "down"))
+            .when(supabase).logout("access-1");
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setCookies(new Cookie("hf_access", "access-1"));
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        Map<String, Object> body = controller.logout(request, response);
+
+        assertThat(body).containsEntry("success", true)
+            .containsEntry("status", "signed_out");
+        assertThat(response.getHeaders(HttpHeaders.SET_COOKIE))
+            .anyMatch(cookie -> cookie.startsWith("hf_access=")
+                && cookie.contains("Max-Age=0"));
+    }
+
+    @Test
+    void refreshProviderFailureIsNotSessionExpired() {
+        when(supabase.refresh("refresh-1"))
+            .thenThrow(new ApiException(HttpStatus.SERVICE_UNAVAILABLE,
+                "auth_unavailable", "down"));
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setCookies(new Cookie("hf_refresh", "refresh-1"));
+
+        assertThatThrownBy(() -> controller.refresh(
+                request, new MockHttpServletResponse()))
+            .isInstanceOf(ApiException.class)
+            .satisfies(error -> assertThat(((ApiException) error).code())
+                .isEqualTo("auth_unavailable"));
     }
 }
