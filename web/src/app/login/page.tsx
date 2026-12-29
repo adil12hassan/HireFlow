@@ -7,7 +7,13 @@ import { AuthShell } from "@/components/AuthShell";
 import { AuthVisual } from "@/components/AuthVisual";
 import { PasswordField } from "@/components/PasswordField";
 import { Button, Field, FormError, FormNotice } from "@/components/ui";
-import { ApiError, authApi, emailFailureMessage, isSuccess } from "@/lib/api";
+import {
+  ApiError,
+  authApi,
+  emailFailureMessage,
+  isSuccess,
+  verifySession,
+} from "@/lib/api";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -29,7 +35,19 @@ export default function LoginPage() {
     setNeedsVerify(false);
     try {
       await authApi.login(email, password);
-      router.push("/home");
+      // Do not redirect on faith: confirm the session cookie
+      // stuck, otherwise /home would say "not signed in".
+      const signedIn = await verifySession();
+      if (signedIn) {
+        router.push("/home");
+      } else {
+        setError(
+          "You signed in, but the session could not be saved in this browser. " +
+            "Check the HireFlow server is running, open the site via " +
+            "http://localhost:3000, and for local testing keep " +
+            "COOKIE_SECURE=false in server/.env, then try again.",
+        );
+      }
     } catch (err) {
       if (err instanceof ApiError && err.code === "email_not_confirmed") {
         // Right password, unverified email: show the verify panel

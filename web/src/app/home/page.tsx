@@ -71,7 +71,9 @@ export default function HomePage() {
               You are not signed in
             </h1>
             <p className="mt-2 text-hf-muted">
-              Sign in to see your HireFlow home.
+              Sign in to see your HireFlow home. Tip: always open the
+              site via http://localhost:3000 so your session cookie
+              stays on the same host.
             </p>
             <Button
               variant="secondary"
