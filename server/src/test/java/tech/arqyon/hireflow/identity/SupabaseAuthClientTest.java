@@ -38,7 +38,7 @@ class SupabaseAuthClientTest {
         server = MockRestServiceServer.bindTo(builder).build();
         client = new SupabaseAuthClient(builder,
             "https://example.supabase.co", "test-key",
-            "http://localhost:3000");
+            "http://localhost:3000", false);
     }
 
     @Test
@@ -60,7 +60,7 @@ class SupabaseAuthClientTest {
     }
 
     @Test
-    void signupForgotAndResendSwallowSupabaseErrors() {
+    void expectedEmailRejectionsStayGeneric() {
         server.expect(requestTo(startsWith(BASE + "/signup")))
             .andRespond(withStatus(HttpStatus.valueOf(422))
                 .contentType(MediaType.APPLICATION_JSON)
@@ -68,20 +68,97 @@ class SupabaseAuthClientTest {
         server.expect(requestTo(startsWith(BASE + "/recover")))
             .andExpect(queryParam("redirect_to",
                 "http://localhost:3000/auth/reset"))
-            .andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR)
+            .andRespond(withStatus(HttpStatus.BAD_REQUEST)
                 .contentType(MediaType.APPLICATION_JSON)
-                .body("{\"error_code\":\"unexpected_failure\"}"));
+                .body("{\"error_code\":\"validation_failed\"}"));
         server.expect(requestTo(startsWith(BASE + "/resend")))
             .andExpect(jsonPath("$.type").value("signup"))
             .andRespond(withStatus(HttpStatus.BAD_REQUEST)
                 .contentType(MediaType.APPLICATION_JSON)
-                .body("{\"error_code\":\"over_email_send_rate_limit\"}"));
+                .body("{\"error_code\":\"validation_failed\"}"));
 
-        // Anti-enumeration: none of these may throw to the caller.
+        // Anti-enumeration: expected rejections may not throw.
         client.signUp("adil@example.com", "long-enough-password", null);
         client.forgotPassword("adil@example.com");
         client.resendVerification("adil@example.com");
 
+        server.verify();
+    }
+
+    @Test
+    void emailProviderFailureSaysEmailCouldNotBeDelivered() {
+        server.expect(requestTo(startsWith(BASE + "/signup")))
+            .andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("{\"error_code\":\"unexpected_failure\"}"));
+
+        assertThatThrownBy(() -> client.signUp(
+                "adil@example.com", "long-enough-password", null))
+            .isInstanceOf(ApiException.class)
+            .satisfies(error -> {
+                ApiException api = (ApiException) error;
+                assertThat(api.status())
+                    .isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+                assertThat(api.code()).isEqualTo("auth_unavailable");
+                assertThat(api.getMessage()).contains(
+                    "email could not be delivered")
+                    .contains("Kindly try again");
+            });
+        server.verify();
+    }
+
+    @Test
+    void emailRateLimitIsHonestRateLimited() {
+        server.expect(requestTo(startsWith(BASE + "/recover")))
+            .andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("{\"error_code\":\"over_email_send_rate_limit\"}"));
+
+        assertThatThrownBy(
+                () -> client.forgotPassword("adil@example.com"))
+            .isInstanceOf(ApiException.class)
+            .satisfies(error -> {
+                ApiException api = (ApiException) error;
+                assertThat(api.status())
+                    .isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+                assertThat(api.code()).isEqualTo("rate_limited");
+                assertThat(api.getMessage()).contains(
+                    "email could not be delivered");
+            });
+        server.verify();
+    }
+
+    @Test
+    void emailBadApiKeyIsUnavailableNotSuccess() {
+        server.expect(requestTo(startsWith(BASE + "/resend")))
+            .andRespond(withStatus(HttpStatus.UNAUTHORIZED)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("{\"message\":\"Invalid API key\"}"));
+
+        assertThatThrownBy(
+                () -> client.resendVerification("adil@example.com"))
+            .isInstanceOf(ApiException.class)
+            .satisfies(error -> {
+                ApiException api = (ApiException) error;
+                assertThat(api.status())
+                    .isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+                assertThat(api.code()).isEqualTo("auth_unavailable");
+            });
+        server.verify();
+    }
+
+    @Test
+    void emailMissingEndpointIsUnavailable() {
+        server.expect(requestTo(startsWith(BASE + "/signup")))
+            .andRespond(withStatus(HttpStatus.NOT_FOUND)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("{}"));
+
+        assertThatThrownBy(() -> client.signUp(
+                "adil@example.com", "long-enough-password", null))
+            .isInstanceOf(ApiException.class)
+            .satisfies(error -> assertThat(((ApiException) error).status())
+                .isEqualTo(HttpStatus.SERVICE_UNAVAILABLE));
         server.verify();
     }
 
@@ -142,6 +219,104 @@ class SupabaseAuthClientTest {
                 assertThat(api.status()).isEqualTo(HttpStatus.UNAUTHORIZED);
                 assertThat(api.code()).isEqualTo("invalid_credentials");
             });
+        server.verify();
+    }
+
+    @Test
+    void loginProviderFailureIsNotWrongPassword() {
+        server.expect(requestTo(startsWith(BASE + "/token")))
+            .andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("{\"error_code\":\"unexpected_failure\"}"));
+
+        assertThatThrownBy(
+                () -> client.login("adil@example.com", "any-password"))
+            .isInstanceOf(ApiException.class)
+            .satisfies(error -> {
+                ApiException api = (ApiException) error;
+                assertThat(api.status())
+                    .isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+                assertThat(api.code()).isEqualTo("auth_unavailable");
+            });
+        server.verify();
+    }
+
+    @Test
+    void loginBadApiKeyIsUnavailable() {
+        server.expect(requestTo(startsWith(BASE + "/token")))
+            .andRespond(withStatus(HttpStatus.UNAUTHORIZED)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("{\"message\":\"Invalid API key\"}"));
+
+        assertThatThrownBy(
+                () -> client.login("adil@example.com", "any-password"))
+            .isInstanceOf(ApiException.class)
+            .satisfies(error -> assertThat(((ApiException) error).code())
+                .isEqualTo("auth_unavailable"));
+        server.verify();
+    }
+
+    @Test
+    void loginRateLimitIsRateLimited() {
+        server.expect(requestTo(startsWith(BASE + "/token")))
+            .andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("{\"error_code\":\"over_request_rate_limit\"}"));
+
+        assertThatThrownBy(
+                () -> client.login("adil@example.com", "any-password"))
+            .isInstanceOf(ApiException.class)
+            .satisfies(error -> {
+                ApiException api = (ApiException) error;
+                assertThat(api.status())
+                    .isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+                assertThat(api.code()).isEqualTo("rate_limited");
+            });
+        server.verify();
+    }
+
+    @Test
+    void refreshProviderFailureIsUnavailable() {
+        server.expect(requestTo(startsWith(BASE + "/token")))
+            .andExpect(queryParam("grant_type", "refresh_token"))
+            .andRespond(withStatus(HttpStatus.BAD_GATEWAY)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("{}"));
+
+        assertThatThrownBy(() -> client.refresh("refresh-1"))
+            .isInstanceOf(ApiException.class)
+            .satisfies(error -> assertThat(((ApiException) error).status())
+                .isEqualTo(HttpStatus.SERVICE_UNAVAILABLE));
+        server.verify();
+    }
+
+    @Test
+    void confirmProviderFailureIsNotInvalidLink() {
+        server.expect(requestTo(BASE + "/verify"))
+            .andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("{\"error_code\":\"unexpected_failure\"}"));
+
+        assertThatThrownBy(() -> client.confirmEmail("hash", "signup"))
+            .isInstanceOf(ApiException.class)
+            .satisfies(error -> {
+                ApiException api = (ApiException) error;
+                assertThat(api.status())
+                    .isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+                assertThat(api.code()).isEqualTo("auth_unavailable");
+            });
+        server.verify();
+    }
+
+    @Test
+    void logoutProviderFailureNeverThrows() {
+        server.expect(requestTo(BASE + "/logout"))
+            .andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("{}"));
+
+        client.logout("access-1");
+
         server.verify();
     }
 }

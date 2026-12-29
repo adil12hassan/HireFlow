@@ -24,21 +24,21 @@ tags:
   - name: Moderation
 paths:
   /api/v1/auth/signup:
-    post: {tags: [Auth], summary: Sign up, email verification sent, responses: {'201': {$ref: '#/components/responses/Status'}, '400': {$ref: '#/components/responses/Error'}, '429': {$ref: '#/components/responses/Error'}}}
+    post: {tags: [Auth], summary: Sign up, verification email accepted by provider or honest delivery error, responses: {'201': {$ref: '#/components/responses/Status'}, '400': {$ref: '#/components/responses/Error'}, '429': {$ref: '#/components/responses/Error'}, '503': {$ref: '#/components/responses/Error'}}}
   /api/v1/auth/confirm:
-    post: {tags: [Auth], summary: Confirm email token, sets session cookies, responses: {'200': {$ref: '#/components/responses/Status'}, '400': {$ref: '#/components/responses/Error'}}}
+    post: {tags: [Auth], summary: Confirm email token, sets session cookies, responses: {'200': {$ref: '#/components/responses/Status'}, '400': {$ref: '#/components/responses/Error'}, '429': {$ref: '#/components/responses/Error'}, '503': {$ref: '#/components/responses/Error'}}}
   /api/v1/auth/login:
-    post: {tags: [Auth], summary: Login, sets HttpOnly cookies, responses: {'200': {$ref: '#/components/responses/Status'}, '401': {$ref: '#/components/responses/Error'}, '429': {$ref: '#/components/responses/Error'}}}
+    post: {tags: [Auth], summary: Login, sets HttpOnly cookies, responses: {'200': {$ref: '#/components/responses/Status'}, '401': {$ref: '#/components/responses/Error'}, '429': {$ref: '#/components/responses/Error'}, '503': {$ref: '#/components/responses/Error'}}}
   /api/v1/auth/refresh:
-    post: {tags: [Auth], summary: Refresh session from refresh cookie, responses: {'200': {$ref: '#/components/responses/Status'}, '401': {$ref: '#/components/responses/Error'}}}
+    post: {tags: [Auth], summary: Refresh session from refresh cookie, responses: {'200': {$ref: '#/components/responses/Status'}, '401': {$ref: '#/components/responses/Error'}, '429': {$ref: '#/components/responses/Error'}, '503': {$ref: '#/components/responses/Error'}}}
   /api/v1/auth/logout:
     post: {tags: [Auth], summary: Logout and clear cookies, responses: {'200': {$ref: '#/components/responses/Status'}}}
   /api/v1/auth/forgot:
-    post: {tags: [Auth], summary: Request password reset email, generic response, responses: {'200': {$ref: '#/components/responses/Status'}}}
+    post: {tags: [Auth], summary: Request password reset email, generic response or honest delivery error, responses: {'200': {$ref: '#/components/responses/Status'}, '429': {$ref: '#/components/responses/Error'}, '503': {$ref: '#/components/responses/Error'}}}
   /api/v1/auth/reset:
-    post: {tags: [Auth], summary: Reset password with recovery token, responses: {'200': {$ref: '#/components/responses/Status'}, '400': {$ref: '#/components/responses/Error'}}}
+    post: {tags: [Auth], summary: Reset password with recovery token, responses: {'200': {$ref: '#/components/responses/Status'}, '400': {$ref: '#/components/responses/Error'}, '429': {$ref: '#/components/responses/Error'}, '503': {$ref: '#/components/responses/Error'}}}
   /api/v1/auth/resend:
-    post: {tags: [Auth], summary: Resend verification email, generic response, responses: {'200': {$ref: '#/components/responses/Status'}}}
+    post: {tags: [Auth], summary: Resend verification email, generic response or honest delivery error, responses: {'200': {$ref: '#/components/responses/Status'}, '429': {$ref: '#/components/responses/Error'}, '503': {$ref: '#/components/responses/Error'}}}
   /api/v1/me:
     get: {tags: [Profile], summary: My profile, security: [{cookieAuth: []}, {bearerAuth: []}], responses: {'200': {$ref: '#/components/responses/Ok'}, '401': {$ref: '#/components/responses/Error'}}}
   /api/v1/me/profile:
@@ -181,13 +181,14 @@ components:
         application/json:
           schema: {type: object}
     Status:
-      description: Status only, tokens stay in HttpOnly cookies
+      description: Success flag and status only, tokens stay in HttpOnly cookies
       content:
         application/json:
           schema:
             type: object
             properties:
-              status: {type: string}
+              success: {type: boolean, example: true}
+              status: {type: string, example: verification_sent}
     Error:
       description: Safe API error
       content:

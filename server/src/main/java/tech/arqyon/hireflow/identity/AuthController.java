@@ -19,10 +19,13 @@ import tech.arqyon.hireflow.common.ApiException;
 /**
  * Website auth endpoints. Login, email confirmation and password
  * reset set HttpOnly cookies; the response body never contains
- * tokens. Signup, forgot-password and resend always answer with the
- * same generic status so nobody can probe which emails are
- * registered. Mobile apps use their own secure token storage
- * against Supabase Auth directly.
+ * tokens. Signup, forgot-password and resend answer with the same
+ * generic status so nobody can probe which emails are registered,
+ * but a provider failure that means no email was accepted for
+ * sending surfaces as an honest error instead of fake success.
+ * Every success body carries success=true beside the status so
+ * clients can branch on it. Mobile apps use their own secure
+ * token storage against Supabase Auth directly.
  */
 @RestController
 @RequestMapping("/api/v1/auth")
@@ -67,57 +70,57 @@ public class AuthController {
 
     @PostMapping("/signup")
     @ResponseStatus(HttpStatus.CREATED)
-    Map<String, String> signup(@Valid @RequestBody SignupRequest request) {
+    Map<String, Object> signup(@Valid @RequestBody SignupRequest request) {
         supabase.signUp(request.email(), request.password(),
             request.fullName());
-        return Map.of("status", "verification_sent");
+        return success("verification_sent");
     }
 
     @PostMapping("/confirm")
-    Map<String, String> confirm(
+    Map<String, Object> confirm(
             @Valid @RequestBody ConfirmRequest request,
             HttpServletResponse response) {
         SupabaseAuthClient.AuthTokens tokens =
             supabase.confirmEmail(request.tokenHash(), request.type());
         cookies.write(response, tokens);
-        return Map.of("status", "signed_in");
+        return success("signed_in");
     }
 
     @PostMapping("/forgot")
-    Map<String, String> forgot(@Valid @RequestBody ForgotRequest request) {
+    Map<String, Object> forgot(@Valid @RequestBody ForgotRequest request) {
         supabase.forgotPassword(request.email());
-        return Map.of("status", "reset_sent");
+        return success("reset_sent");
     }
 
     @PostMapping("/reset")
-    Map<String, String> reset(
+    Map<String, Object> reset(
             @Valid @RequestBody ResetRequest request,
             HttpServletResponse response) {
         SupabaseAuthClient.AuthTokens tokens =
             supabase.resetPassword(request.tokenHash(),
                 request.newPassword());
         cookies.write(response, tokens);
-        return Map.of("status", "signed_in");
+        return success("signed_in");
     }
 
     @PostMapping("/resend")
-    Map<String, String> resend(@Valid @RequestBody ResendRequest request) {
+    Map<String, Object> resend(@Valid @RequestBody ResendRequest request) {
         supabase.resendVerification(request.email());
-        return Map.of("status", "verification_sent");
+        return success("verification_sent");
     }
 
     @PostMapping("/login")
-    Map<String, String> login(
+    Map<String, Object> login(
             @Valid @RequestBody LoginRequest request,
             HttpServletResponse response) {
         SupabaseAuthClient.AuthTokens tokens =
             supabase.login(request.email(), request.password());
         cookies.write(response, tokens);
-        return Map.of("status", "signed_in");
+        return success("signed_in");
     }
 
     @PostMapping("/refresh")
-    Map<String, String> refresh(
+    Map<String, Object> refresh(
             HttpServletRequest request, HttpServletResponse response) {
         String refreshToken = cookies.read(request, SessionCookies.REFRESH_COOKIE);
         if (refreshToken == null) {
@@ -135,17 +138,29 @@ public class AuthController {
             throw ex;
         }
         cookies.write(response, tokens);
-        return Map.of("status", "signed_in");
+        return success("signed_in");
     }
 
     @PostMapping("/logout")
-    Map<String, String> logout(
+    Map<String, Object> logout(
             HttpServletRequest request, HttpServletResponse response) {
         String accessToken = cookies.read(request, SessionCookies.ACCESS_COOKIE);
-        if (accessToken != null) {
-            supabase.logout(accessToken);
+        try {
+            if (accessToken != null) {
+                supabase.logout(accessToken);
+            }
+        } catch (RuntimeException ex) {
+            // Provider failure is already logged by the client
+            // without secrets; local sign-out must still succeed.
+        } finally {
+            // Local sign-out always succeeds: cookies clear even if
+            // the provider call fails.
+            cookies.clear(response);
         }
-        cookies.clear(response);
-        return Map.of("status", "signed_out");
+        return success("signed_out");
+    }
+
+    private Map<String, Object> success(String status) {
+        return Map.of("success", true, "status", status);
     }
 }
