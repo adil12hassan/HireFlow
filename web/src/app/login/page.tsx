@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { AuthShell } from "@/components/AuthShell";
 import { Button, Field, FormError, FormNotice } from "@/components/ui";
-import { ApiError, authApi } from "@/lib/api";
+import { ApiError, authApi, emailFailureMessage, isSuccess } from "@/lib/api";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -15,6 +15,7 @@ export default function LoginPage() {
   const [fields, setFields] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState<"login" | "resend" | null>(null);
+  const [needsVerify, setNeedsVerify] = useState(false);
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -23,11 +24,16 @@ export default function LoginPage() {
     setError(null);
     setFields({});
     setNotice(null);
+    setNeedsVerify(false);
     try {
       await authApi.login(email, password);
       router.push("/home");
     } catch (err) {
-      if (err instanceof ApiError) {
+      if (err instanceof ApiError && err.code === "email_not_confirmed") {
+        // Right password, unverified email: show the verify panel
+        // with a resend button instead of a dead-end error.
+        setNeedsVerify(true);
+      } else if (err instanceof ApiError) {
         setError(err.message);
         setFields(err.fields);
       } else {
@@ -48,16 +54,16 @@ export default function LoginPage() {
     setError(null);
     setNotice(null);
     try {
-      await authApi.resend(email);
-      setNotice(
-        "If that email needs verification, a new link is on its way. Check your inbox and spam folder; delivery depends on the email settings and can take a few minutes.",
-      );
+      const result = await authApi.resend(email);
+      if (isSuccess(result)) {
+        setNotice(
+          "Verification email sent. Check your mailbox, including the spam folder, and click the link to sign in automatically.",
+        );
+      } else {
+        setError("Your email could not be delivered. Kindly try again.");
+      }
     } catch (err) {
-      setError(
-        err instanceof ApiError
-          ? err.message
-          : "Something went wrong. Please try again.",
-      );
+      setError(emailFailureMessage(err));
     } finally {
       setBusy(null);
     }
@@ -68,6 +74,28 @@ export default function LoginPage() {
       <form onSubmit={onSubmit} aria-busy={busy !== null} className="flex flex-col gap-4">
         <FormError message={error} />
         <FormNotice message={notice} />
+        {needsVerify ? (
+          <div className="hf-rise rounded-3xl border border-hf-accent/30 bg-hf-accent/10 px-5 py-4">
+            <p className="font-medium">Please verify your email first</p>
+            <p className="mt-1 text-sm leading-relaxed text-hf-muted">
+              Your password is correct, but this account is not verified
+              yet. We will send a verification link to{" "}
+              <span className="font-medium text-hf-text">{email}</span>.
+              Click it and you will be signed in automatically.
+            </p>
+            <Button
+              type="button"
+              loading={busy === "resend"}
+              disabled={busy !== null}
+              onClick={onResend}
+              className="mt-3 w-full py-2.5"
+            >
+              {busy === "resend"
+                ? "Sending..."
+                : "Send verification email"}
+            </Button>
+          </div>
+        ) : null}
         <Field
           label="Email"
           type="email"

@@ -197,6 +197,20 @@ class SupabaseAuthClientTest {
     }
 
     @Test
+    void confirmMagicLinkTypePassesThroughToSupabase() {
+        server.expect(requestTo(BASE + "/verify"))
+            .andExpect(method(HttpMethod.POST))
+            .andExpect(jsonPath("$.type").value("magiclink"))
+            .andExpect(jsonPath("$.token_hash").value("token-hash"))
+            .andRespond(withSuccess(TOKENS_JSON, MediaType.APPLICATION_JSON));
+
+        AuthTokens tokens = client.confirmEmail("token-hash", "magiclink");
+
+        assertThat(tokens.accessToken()).isEqualTo("access-1");
+        server.verify();
+    }
+
+    @Test
     void resetVerifiesRecoveryTokenThenUpdatesPassword() {
         server.expect(requestTo(BASE + "/verify"))
             .andExpect(method(HttpMethod.POST))
@@ -232,6 +246,27 @@ class SupabaseAuthClientTest {
                 ApiException api = (ApiException) error;
                 assertThat(api.status()).isEqualTo(HttpStatus.UNAUTHORIZED);
                 assertThat(api.code()).isEqualTo("invalid_credentials");
+            });
+        server.verify();
+    }
+
+    @Test
+    void loginUnverifiedEmailAsksToVerifyFirst() {
+        server.expect(requestTo(startsWith(BASE + "/token")))
+            .andExpect(queryParam("grant_type", "password"))
+            .andRespond(withStatus(HttpStatus.BAD_REQUEST)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("{\"error_code\":\"email_not_confirmed\"}"));
+
+        assertThatThrownBy(
+                () -> client.login("adil@example.com", "right-password"))
+            .isInstanceOf(ApiException.class)
+            .satisfies(error -> {
+                ApiException api = (ApiException) error;
+                assertThat(api.status()).isEqualTo(HttpStatus.FORBIDDEN);
+                assertThat(api.code()).isEqualTo("email_not_confirmed");
+                assertThat(api.getMessage())
+                    .contains("verify your email first");
             });
         server.verify();
     }

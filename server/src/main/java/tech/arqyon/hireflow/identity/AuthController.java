@@ -39,7 +39,7 @@ public class AuthController {
 
     public record ConfirmRequest(
             @NotBlank String tokenHash,
-            @NotBlank @Pattern(regexp = "signup|email") String type) {
+            @NotBlank @Pattern(regexp = "signup|email|magiclink") String type) {
     }
 
     public record ForgotRequest(
