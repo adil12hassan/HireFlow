@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { AuthShell } from "@/components/AuthShell";
 import { Button, Field, FormError, FormNotice } from "@/components/ui";
-import { ApiError, authApi } from "@/lib/api";
+import { ApiError, authApi, emailFailureMessage, isSuccess } from "@/lib/api";
 
 export default function ForgotPasswordPage() {
+  const router = useRouter();
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
@@ -21,16 +23,22 @@ export default function ForgotPasswordPage() {
     setFields({});
     setNotice(null);
     try {
-      await authApi.forgot(email);
-      setNotice(
-        "If an account exists for that email, a password reset link is on its way. Check your inbox and spam folder; if it does not arrive in a few minutes, try again.",
-      );
+      const result = await authApi.forgot(email);
+      if (isSuccess(result)) {
+        const query = new URLSearchParams({
+          context: "reset",
+          email: email.trim(),
+        });
+        router.push(`/check-email?${query.toString()}`);
+        return;
+      }
+      setError("Your email could not be delivered. Kindly try again.");
     } catch (err) {
-      if (err instanceof ApiError) {
+      if (err instanceof ApiError && Object.keys(err.fields).length > 0) {
         setError(err.message);
         setFields(err.fields);
       } else {
-        setError("Something went wrong. Please try again.");
+        setError(emailFailureMessage(err));
       }
     } finally {
       setBusy(false);

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useState, type FormEvent } from "react";
+import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { AuthShell } from "@/components/AuthShell";
 import { Button, Field, FormError } from "@/components/ui";
 import { ApiError, authApi } from "@/lib/api";
@@ -15,6 +15,13 @@ function ResetInner() {
   const [error, setError] = useState<string | null>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (tokenHash) {
+      // Keep the one-time token out of the address bar and history.
+      window.history.replaceState(null, "", "/auth/reset");
+    }
+  }, [tokenHash]);
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();

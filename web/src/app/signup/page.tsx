@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { AuthShell } from "@/components/AuthShell";
 import { Button, Field, FormError, FormNotice } from "@/components/ui";
-import { ApiError, authApi } from "@/lib/api";
+import { ApiError, authApi, emailFailureMessage, isSuccess } from "@/lib/api";
 
 export default function SignupPage() {
+  const router = useRouter();
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -23,16 +25,22 @@ export default function SignupPage() {
     setFields({});
     setNotice(null);
     try {
-      await authApi.signup(email, password, fullName);
-      setNotice(
-        "If this email can be registered, a verification link is on its way. Check your inbox and spam folder; if it does not arrive in a few minutes, use resend below.",
-      );
+      const result = await authApi.signup(email, password, fullName);
+      if (isSuccess(result)) {
+        const query = new URLSearchParams({
+          context: "signup",
+          email: email.trim(),
+        });
+        router.push(`/check-email?${query.toString()}`);
+        return;
+      }
+      setError("Your email could not be delivered. Kindly try again.");
     } catch (err) {
-      if (err instanceof ApiError) {
+      if (err instanceof ApiError && Object.keys(err.fields).length > 0) {
         setError(err.message);
         setFields(err.fields);
       } else {
-        setError("Something went wrong. Please try again.");
+        setError(emailFailureMessage(err));
       }
     } finally {
       setBusy(null);
@@ -49,16 +57,18 @@ export default function SignupPage() {
     setError(null);
     setNotice(null);
     try {
-      await authApi.resend(email);
-      setNotice(
-        "If that email needs verification, a new link is on its way. Check your inbox and spam folder; delivery depends on the email settings and can take a few minutes.",
-      );
+      const result = await authApi.resend(email);
+      if (isSuccess(result)) {
+        const query = new URLSearchParams({
+          context: "signup",
+          email: email.trim(),
+        });
+        router.push(`/check-email?${query.toString()}`);
+        return;
+      }
+      setError("Your email could not be delivered. Kindly try again.");
     } catch (err) {
-      setError(
-        err instanceof ApiError
-          ? err.message
-          : "Something went wrong. Please try again.",
-      );
+      setError(emailFailureMessage(err));
     } finally {
       setBusy(null);
     }
@@ -118,8 +128,8 @@ export default function SignupPage() {
         </Button>
         <p className="text-center text-xs leading-relaxed text-hf-muted">
           Verification email is sent by our auth provider (Supabase), not by
-          the HireFlow server. Delivery depends on the Supabase Auth email
-          settings, so a link is not guaranteed until those are configured.
+          the HireFlow server. If it cannot be delivered, this page will
+          say so clearly instead of pretending it was sent.
         </p>
       </form>
       <div className="mt-5 flex flex-col gap-2 text-sm text-hf-muted">

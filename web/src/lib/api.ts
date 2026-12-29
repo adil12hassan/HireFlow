@@ -34,23 +34,37 @@ interface ApiErrorBody {
   fields?: Record<string, string>;
 }
 
+const REQUEST_TIMEOUT_MS = 15_000;
+
 async function request<T>(path: string, init: RequestInit): Promise<T> {
   let response: Response;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
     response = await fetch(`${API_BASE}${path}`, {
       ...init,
       credentials: "include",
+      signal: controller.signal,
       headers: {
         "Content-Type": "application/json",
         ...init.headers,
       },
     });
-  } catch {
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") {
+      throw new ApiError(
+        0,
+        "timeout_error",
+        "The server took too long to respond. Kindly try again.",
+      );
+    }
     throw new ApiError(
       0,
       "network_error",
       "Could not reach the HireFlow server. Check it is running and try again.",
     );
+  } finally {
+    clearTimeout(timer);
   }
 
   const body: unknown = await response.json().catch(() => null);
@@ -72,6 +86,41 @@ function post<T>(path: string, payload: unknown): Promise<T> {
 
 export interface StatusResponse {
   status: string;
+  /**
+   * True when the server accepted the request. For email flows it
+   * means the auth provider accepted the email for sending; inbox
+   * delivery itself is never claimed as proven. Older servers may
+   * omit the field, so a 2xx without it still counts as success.
+   */
+  success?: boolean;
+}
+
+/** Branch on success === true, tolerating older servers. */
+export function isSuccess(response: StatusResponse): boolean {
+  return response.success !== false;
+}
+
+/**
+ * Honest email failure wording for the UI. The server already
+ * sends this message; this keeps the same promise when the
+ * request never reached it (network error or timeout).
+ */
+export function emailFailureMessage(err: unknown): string {
+  if (err instanceof ApiError) {
+    if (err.message.toLowerCase().includes("could not be delivered")) {
+      return err.message;
+    }
+    if (
+      err.code === "auth_unavailable" ||
+      err.code === "rate_limited" ||
+      err.code === "network_error" ||
+      err.code === "timeout_error"
+    ) {
+      return "Your email could not be delivered. Kindly try again.";
+    }
+    return err.message;
+  }
+  return "Your email could not be delivered. Kindly try again.";
 }
 
 export interface ProfileResponse {

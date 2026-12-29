@@ -24,6 +24,8 @@ function ConfirmInner() {
     started.current = true;
     const type = params.get("type") ?? "signup";
     if (!tokenHash) return;
+    // Keep the one-time token out of the address bar and history.
+    window.history.replaceState(null, "", "/auth/confirm");
     authApi
       .confirm(tokenHash, type)
       .then(() => {
