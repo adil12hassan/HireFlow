@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { AuthShell } from "@/components/AuthShell";
+import { PasswordField } from "@/components/PasswordField";
 import { Button, Field, FormError, FormNotice } from "@/components/ui";
 import { ApiError, authApi, emailFailureMessage, isSuccess } from "@/lib/api";
 
@@ -105,9 +106,8 @@ export default function SignupPage() {
           disabled={busy !== null}
           placeholder="you@example.com"
         />
-        <Field
+        <PasswordField
           label="Password"
-          type="password"
           autoComplete="new-password"
           required
           minLength={8}

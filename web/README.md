@@ -11,7 +11,7 @@ later phases.
 
 ## Run locally
 
-Prerequisite: the HireFlow server running on http://127.0.0.1:4988
+Prerequisite: the HireFlow server running on http://localhost:4988
 (see ../server/README.md), with http://localhost:3000 in its
 CORS_ALLOWED_ORIGINS.
 
@@ -35,4 +35,4 @@ npm run lint
 
 | Variable | Purpose |
 |---|---|
-| `NEXT_PUBLIC_API_BASE_URL` | HireFlow server API base URL, default http://127.0.0.1:4988 |
+| `NEXT_PUBLIC_API_BASE_URL` | HireFlow server API base URL, default http://localhost:4988 |

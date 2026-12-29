@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { AuthShell } from "@/components/AuthShell";
-import { Button, Field, FormError } from "@/components/ui";
+import { PasswordField } from "@/components/PasswordField";
+import { Button, FormError } from "@/components/ui";
 import { ApiError, authApi } from "@/lib/api";
 
 function ResetInner() {
@@ -60,9 +61,8 @@ function ResetInner() {
             </Link>
           </p>
         ) : null}
-        <Field
+        <PasswordField
           label="New password"
-          type="password"
           autoComplete="new-password"
           required
           minLength={8}

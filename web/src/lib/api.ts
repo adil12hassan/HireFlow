@@ -7,8 +7,14 @@
  * the server checks on cookie-authenticated writes.
  */
 
+/**
+ * Default uses the same host as the website (localhost), not
+ * 127.0.0.1: the session cookie is host-scoped, so mixing
+ * localhost site with 127.0.0.1 API can lose the cookie between
+ * email confirmation and the next request ("not signed in").
+ */
 const API_BASE =
-  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:4988";
+  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4988";
 
 export class ApiError extends Error {
   readonly status: number;
