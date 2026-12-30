@@ -123,6 +123,7 @@ class LoginSessionFlowTest {
                 .build(),
             HttpResponse.BodyHandlers.ofString());
         // 404 = signed in, no profile yet. 401 would be the bug.
-        assertEquals(404, me.statusCode(), me.body());
+        assertEquals(404, me.statusCode(),
+            me.body() + " " + me.headers().map());
     }
 }
