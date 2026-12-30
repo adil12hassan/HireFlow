@@ -21,10 +21,25 @@ public class SessionCookies {
     public static final String REFRESH_COOKIE = "hf_refresh";
 
     private final boolean secure;
+    private final String sameSite;
 
     public SessionCookies(
-            @Value("${hireflow.cookies.secure:true}") boolean secure) {
-        this.secure = secure;
+            @Value("${hireflow.cookies.secure:true}") boolean secure,
+            @Value("${hireflow.cookies.same-site:Lax}") String sameSite) {
+        this.sameSite = normalize(sameSite);
+        // Browsers reject SameSite=None without Secure.
+        this.secure = secure || "None".equals(this.sameSite);
+    }
+
+    private static String normalize(String value) {
+        if (value == null) {
+            return "Lax";
+        }
+        return switch (value.trim().toLowerCase()) {
+            case "strict" -> "Strict";
+            case "none" -> "None";
+            default -> "Lax";
+        };
     }
 
     public void write(HttpServletResponse response,
@@ -64,7 +79,7 @@ public class SessionCookies {
         return ResponseCookie.from(name, value)
             .httpOnly(true)
             .secure(secure)
-            .sameSite("Lax")
+            .sameSite(sameSite)
             .path(path)
             .maxAge(maxAge)
             .build()

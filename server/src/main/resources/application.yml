@@ -99,6 +99,9 @@ hireflow:
   cookies:
     # true in production (HTTPS). Set false only for local http testing.
     secure: ${COOKIE_SECURE:true}
+    # Lax locally and same-site. Production website and API on
+    # different domains (Vercel + Render) need None, which forces Secure.
+    same-site: ${COOKIE_SAMESITE:Lax}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
   supabase:

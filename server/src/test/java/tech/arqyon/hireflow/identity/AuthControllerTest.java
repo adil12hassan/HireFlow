@@ -27,7 +27,7 @@ class AuthControllerTest {
 
     private final SupabaseAuthClient supabase = mock(SupabaseAuthClient.class);
     private final AuthController controller =
-        new AuthController(supabase, new SessionCookies(false));
+        new AuthController(supabase, new SessionCookies(false, "Lax"));
     private final Validator validator =
         Validation.buildDefaultValidatorFactory().getValidator();
 
