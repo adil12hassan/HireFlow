@@ -11,7 +11,9 @@ import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
+import tech.arqyon.hireflow.identity.SessionCookies;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 import org.springframework.web.cors.CorsConfiguration;
@@ -29,23 +31,26 @@ public class SecurityConfig {
     private final CookieSessionFilter cookieSessionFilter;
     private final RateLimitFilter rateLimitFilter;
     private final AccountStatusFilter accountStatusFilter;
-    private final ApiSecurityErrorHandler apiSecurityErrorHandler;
 
     public SecurityConfig(
-            CookieSessionFilter cookieSessionFilter,
+            JwtDecoder jwtDecoder,
+            SessionCookies sessionCookies,
+            @Value("${hireflow.cors.allowed-origins}")
+            String allowedOrigins,
             RateLimiter rateLimiter,
             ProfileRepository profiles,
-            ApiSecurityErrorHandler apiSecurityErrorHandler,
             @Value("${hireflow.rate-limit.enabled:true}")
             boolean rateLimitEnabled) {
-        this.cookieSessionFilter = cookieSessionFilter;
         // Built here, not as servlet filter beans, so each runs
-        // exactly once inside the security chain.
+        // exactly once inside the security chain. A Filter bean is
+        // also registered with the servlet container by Boot, which
+        // can run it outside the chain in the wrong order.
+        this.cookieSessionFilter = new CookieSessionFilter(
+            jwtDecoder, sessionCookies, allowedOrigins);
         this.rateLimitFilter =
             new RateLimitFilter(rateLimiter, rateLimitEnabled);
         this.accountStatusFilter =
             new AccountStatusFilter(profiles);
-        this.apiSecurityErrorHandler = apiSecurityErrorHandler;
     }
 
     @Bean
@@ -55,9 +60,6 @@ public class SecurityConfig {
             .cors(Customizer.withDefaults())
             .sessionManagement(session ->
                 session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-            .exceptionHandling(errors -> errors
-                .authenticationEntryPoint(apiSecurityErrorHandler)
-                .accessDeniedHandler(apiSecurityErrorHandler))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.GET,
                     "/actuator/health", "/actuator/health/**", "/actuator/info")
@@ -80,9 +82,7 @@ public class SecurityConfig {
                     "/api/v1/auth/logout")
                     .permitAll()
                 .anyRequest().authenticated())
-            .oauth2ResourceServer(oauth2 -> oauth2
-                .authenticationEntryPoint(apiSecurityErrorHandler)
-                .jwt(Customizer.withDefaults()))
+            .oauth2ResourceServer(oauth2 -> oauth2.jwt(Customizer.withDefaults()))
             .addFilterBefore(cookieSessionFilter,
                 BearerTokenAuthenticationFilter.class)
             .addFilterAfter(rateLimitFilter,
