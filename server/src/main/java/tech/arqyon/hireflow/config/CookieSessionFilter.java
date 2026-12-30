@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
@@ -73,8 +74,12 @@ public class CookieSessionFilter extends OncePerRequestFilter {
             }
             try {
                 Jwt jwt = jwtDecoder.decode(accessToken);
+                // The authorities argument matters: the one-argument
+                // constructor builds an UNauthenticated token, which
+                // turns every cookie request into a 403.
                 SecurityContextHolder.getContext()
-                    .setAuthentication(new JwtAuthenticationToken(jwt));
+                    .setAuthentication(
+                        new JwtAuthenticationToken(jwt, List.of()));
             } catch (JwtException ex) {
                 // Expired or invalid cookie: stay anonymous, the
                 // authorization rules answer 401 and the web client
