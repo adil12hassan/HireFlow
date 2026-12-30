@@ -58,6 +58,11 @@ database URL.
    for example `https://hireflow-server.onrender.com`.
 3. Redeploy the frontend so the new value is baked in.
 
+The browser does not call Render directly. It calls `/api/v1` on the
+website, and `web/next.config.ts` forwards those requests to the URL
+above, so the session cookies are first-party. The URL is read at build
+time, so redeploy the website after changing it.
+
 ## 5. Point Supabase at the live website
 
 Supabase dashboard -> Authentication -> URL Configuration:

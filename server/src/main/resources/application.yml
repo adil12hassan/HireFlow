@@ -35,6 +35,10 @@ spring:
         jwt:
           jwk-set-uri: ${SUPABASE_JWKS_URI}
           issuer-uri: ${SUPABASE_ISSUER_URI}
+          # Supabase signing keys are ES256 by default; Spring accepts
+          # only RS256 unless told otherwise, which rejects every
+          # session cookie with 401.
+          jws-algorithms: ES256,RS256
   threads:
     virtual:
       enabled: true
