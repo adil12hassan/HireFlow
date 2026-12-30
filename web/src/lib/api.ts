@@ -29,13 +29,15 @@ const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1"]);
  * login appears to succeed then says "not signed in". Matching
  * the page host makes either address work.
  *
- * Production: a non-local configured host is respected unchanged.
+ * Production: a non-local configured host is reached through the
+ * same-origin proxy in next.config.ts, so the cookies are first-party.
  */
 export function apiBase(): string {
   if (typeof window === "undefined") return CONFIGURED_API_BASE;
   try {
     const url = new URL(CONFIGURED_API_BASE);
-    if (LOCAL_HOSTS.has(url.hostname) && LOCAL_HOSTS.has(window.location.hostname)) {
+    if (!LOCAL_HOSTS.has(url.hostname)) return "";
+    if (LOCAL_HOSTS.has(window.location.hostname)) {
       url.hostname = window.location.hostname;
       return url.origin;
     }
@@ -94,7 +96,38 @@ interface ApiErrorBody {
 
 const REQUEST_TIMEOUT_MS = 15_000;
 
+let refreshing: Promise<boolean> | null = null;
+
+/**
+ * Renew an expired access cookie from the refresh cookie. Concurrent
+ * callers share one request because refresh tokens are single-use.
+ */
+function refreshSession(): Promise<boolean> {
+  refreshing ??= send("/api/v1/auth/refresh", { method: "POST", body: "{}" })
+    .then(() => true)
+    .catch(() => false)
+    .finally(() => {
+      refreshing = null;
+    });
+  return refreshing;
+}
+
 async function request<T>(path: string, init: RequestInit): Promise<T> {
+  try {
+    return await send<T>(path, init);
+  } catch (err) {
+    const expired =
+      err instanceof ApiError &&
+      err.status === 401 &&
+      !path.startsWith("/api/v1/auth/");
+    if (expired && (await refreshSession())) {
+      return send<T>(path, init);
+    }
+    throw err;
+  }
+}
+
+async function send<T>(path: string, init: RequestInit): Promise<T> {
   let response: Response;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
