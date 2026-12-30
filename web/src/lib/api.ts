@@ -49,25 +49,29 @@ export function apiBase(): string {
 }
 
 /**
- * Confirm the session cookie actually stuck after login/confirm.
+ * Confirm the session works after login.
  * GET /me: 200 = profile exists, 404 = signed in without a
  * profile yet. Both count as signed in. One retry covers a
- * cookie that lands a beat late. Returns false only when the
- * session really is not established.
+ * cookie that lands a beat late. Returns null when signed in,
+ * otherwise the status and code of the failed check.
  */
-export async function verifySession(): Promise<boolean> {
+export async function verifySession(): Promise<string | null> {
+  let reason = "unknown";
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       await profileApi.me();
-      return true;
+      return null;
     } catch (err) {
-      if (err instanceof ApiError && err.status === 404) return true;
+      if (err instanceof ApiError) {
+        if (err.status === 404) return null;
+        reason = `${err.status} ${err.code}`;
+      }
       if (attempt === 0) {
         await new Promise((resolve) => setTimeout(resolve, 600));
       }
     }
   }
-  return false;
+  return reason;
 }
 
 export class ApiError extends Error {

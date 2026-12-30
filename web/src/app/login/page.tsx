@@ -37,15 +37,14 @@ export default function LoginPage() {
       await authApi.login(email, password);
       // Do not redirect on faith: confirm the session cookie
       // stuck, otherwise /home would say "not signed in".
-      const signedIn = await verifySession();
-      if (signedIn) {
+      const failure = await verifySession();
+      if (failure === null) {
         router.push("/home");
       } else {
         setError(
-          "You signed in, but the session could not be saved in this browser. " +
-            "Check the HireFlow server is running, open the site via " +
-            "http://localhost:3000, and for local testing keep " +
-            "COOKIE_SECURE=false in server/.env, then try again.",
+          `You signed in, but the session check failed (${failure}). ` +
+            "401 means the server got no valid session cookie; 500 means " +
+            "a server or database error. Check the server log.",
         );
       }
     } catch (err) {
